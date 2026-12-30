@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1
+
+### Added
+- **Zoom and move your character.** Scroll to zoom and right-drag to move up or down. Each character remembers its own view.
+
+### Fixed
+- **Your character** is bigger and centered in the frame.
+
 ## 1.0.0
 
 The gear tools from Tempus, as an addon of their own. They work with or without Tempus.
