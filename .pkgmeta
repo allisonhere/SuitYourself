@@ -2,6 +2,7 @@ package-as: SuitYourself
 
 ignore:
   - README.md
+  - DESCRIPTION.md
   - CHANGELOG.md
   - docs
   - branding
