@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.1
+## 1.0.2
 
 ### Added
 - **Zoom and move your character.** Scroll to zoom and right-drag to move.

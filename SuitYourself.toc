@@ -2,7 +2,7 @@
 ## Title: |cffffcc52Suit Yourself|r
 ## Notes: Your next gear upgrade, picked for your build: auction prices, gear scores and your character before and after.
 ## Author: Allie
-## Version: 1.0.1
+## Version: 1.0.2
 ## IconTexture: Interface\Icons\INV_Chest_Chain_05
 ## SavedVariables: SuitYourselfDB
 ## X-Website: https://github.com/allisonhere/Tempus
