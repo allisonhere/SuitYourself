@@ -1,0 +1,45 @@
+## Interface: 16001, 11508
+## Title: |cffffcc52Suit Yourself|r
+## Notes: Your next gear upgrade, picked for your build: auction prices, gear scores and your character before and after.
+## Author: Allie
+## Version: 1.0.0
+## IconTexture: Interface\Icons\INV_Chest_Chain_05
+## SavedVariables: SuitYourselfDB
+## X-Website: https://github.com/allisonhere/Tempus
+
+# Works alone. Tempus lists this addon as an optional dependency, so when both are installed this one loads
+# first and Tempus picks up its tables (Core\Init.lua, T.Load).
+
+Core\Init.lua
+Core\Style.lua
+UI\Kit.lua
+UI\Window.lua
+UI\Report.lua
+Modules\Market\Market.lua
+Modules\GearAdvisor\EquipRules.lua
+Modules\GearAdvisor\Weights.lua
+Modules\GearAdvisor\Scoring.lua
+Modules\GearAdvisor\Owned.lua
+Modules\GearAdvisor\Verdicts.lua
+Modules\GearAdvisor\Budget.lua
+Modules\GearAdvisor\Talents.lua
+Modules\GearAdvisor\TalentSignalsData.lua
+Modules\GearAdvisor\TalentTabsData.lua
+Modules\GearAdvisor\Confidence.lua
+Modules\GearAdvisor\Judge.lua
+Modules\GearAdvisor\Api.lua
+Modules\GearAdvisor\Alts.lua
+Modules\GearAdvisor\Sources.lua
+Modules\GearAdvisor\Equip.lua
+Modules\GearAdvisor\QuestRewards.lua
+Modules\GearAdvisor\Group.lua
+Modules\GearAdvisor\Tooltip.lua
+Modules\GearAdvisor\Module.lua
+Modules\GearAdvisor\Pages.lua
+Modules\Market\Upgrades.lua
+Modules\Market\Overview.lua
+Modules\Market\Probe.lua
+Modules\Market\Pages.lua
+Modules\StatTips\StatTips.lua
+Modules\StatTips\Pages.lua
+Core\Commands.lua
