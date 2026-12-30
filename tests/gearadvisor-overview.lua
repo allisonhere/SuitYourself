@@ -16,6 +16,9 @@ assert(loadfile("Modules/GearAdvisor/EquipRules.lua"))("SuitYourself", T)
 assert(loadfile("Modules/StatTips/StatTips.lua"))("SuitYourself", T)
 assert(loadfile("Modules/Market/Overview.lua"))("SuitYourself", T)
 local O = T.GearAdvisor.Overview
+SuitYourselfDB = {}
+local who = "Dwarf"
+function T:CharacterKey() return who end
 
 local function Entry(id, loc, worth, slot, replaces, rank)
     return { id = id, key = "k" .. id, price = id, loc = loc, worth = worth, useful = worth, rank = rank or worth, slot = slot, replaces = replaces }
@@ -140,6 +143,10 @@ local function Frame()
     function f:SetScript(n, fn) self[n] = fn end
     function f:CreateTexture() return Frame() end
     function f:SetUnit() shownModel = { "worn" } end
+    function f:GetFrameLevel() return 1 end
+    function f:GetEffectiveScale() return 1 end
+    function f:SetCamDistanceScale(v) self.cam = v end
+    function f:SetPosition(_, _, z) self.z = z end
     function f:TryOn(link) shownModel[#shownModel + 1] = link end
     return setmetatable(f, { __index = function(_, k) if k:match("^%u") then return function() end end end })
 end
@@ -256,6 +263,21 @@ do
     Slot(11).OnClick(Slot(11))
 end
 f.sort.OnClick(); assert(T.db.market.overviewSort == "VALUE" and refreshed == 1 and O.selected == nil)
+do -- zoom and height: a default for everyone, then what each character was set to, kept in its limits
+    local m, y, held = f.model, 100, true
+    GetCursorPosition = function() return 0, y end
+    IsMouseButtonDown = function(b) return b == "RightButton" and held end
+    m.cam, m.z = nil, nil; m.OnModelLoaded(m)
+    assert(m.cam == 0.58 and m.z == 0.5 and not SuitYourselfDB.views, "the default saves nothing")
+    m.OnMouseWheel(m, 1); assert(math.abs(m.cam - 0.53) < 1e-9, "scrolling up comes closer")
+    m.OnMouseDown(m, "RightButton"); y = 150; m.OnUpdate(m)
+    local lifted = m.z; assert(lifted > 0.5, "dragging up raises the character")
+    held = false; y = 300; m.OnUpdate(m); m.OnUpdate(m); assert(m.z == lifted, "letting go stops it")
+    for _ = 1, 30 do m.OnMouseWheel(m, 1) end; assert(m.cam == 0.3)
+    for _ = 1, 30 do m.OnMouseWheel(m, -1) end; assert(m.cam == 1.2)
+    who = "Tauren"; m.OnModelLoaded(m); assert(m.cam == 0.58 and m.z == 0.5, "another character has its own")
+    who = "Dwarf"; m.OnModelLoaded(m); assert(m.cam == 1.2 and m.z == lifted)
+end
 O.Refresh(panel, {}, "Scan the auction house first")
 assert(f.none.shown and f.none.text:find("Scan") and f.slotName.text == "Your character" and not f.ranks[1].shown)
 O.Reset(); O.Hide(); assert(not f.shown)

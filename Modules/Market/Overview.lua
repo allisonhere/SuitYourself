@@ -337,6 +337,24 @@ local function BuildSlot(f, def, size)
     return b
 end
 
+-- The game's own camera leaves the character small and low in a tall frame. `zoom` is how far the camera
+-- stands (1 is the game's distance) and `lift` how far the character is raised, in the model's own units.
+-- UNIT is about how many pixels one of those is at the game's distance.
+local UNIT = 113
+local function View(change)
+    local views = SuitYourselfDB.views or {}
+    local key = T:CharacterKey()
+    local v = views[key] or { zoom = 0.58, lift = 0.5 }
+    if change then SuitYourselfDB.views, views[key] = views, v end
+    return v
+end
+
+local function FrameModel(model)
+    local v = View()
+    if model.SetCamDistanceScale then model:SetCamDistanceScale(v.zoom) end
+    model:SetPosition(0, 0, v.lift)
+end
+
 -- The character on the game's own backdrop for its race. Drag to turn it.
 local function BuildModel(f, g)
     local host = CreateFrame("Frame", nil, f)
@@ -366,11 +384,41 @@ local function BuildModel(f, g)
     model:SetPoint("BOTTOMRIGHT", -1, 1)
     model:EnableMouse(true)
     model.facing = 0
+    -- On its own frame, because text of the frame behind would be hidden by the character.
+    local over = CreateFrame("Frame", nil, host)
+    over:SetAllPoints()
+    over:SetFrameLevel(host:GetFrameLevel() + 5)
+    local hint = S.Text(over, 10, S.C.muted)
+    hint:SetPoint("BOTTOM", 0, 6)
+    hint:SetText("Scroll to zoom, right-drag to move")
+    hint:Hide()
     model:SetScript("OnShow", function() O.worn = nil; O.Dress() end)
-    model:SetScript("OnMouseDown", function(m) m.from = GetCursorPosition() end)
+    model:SetScript("OnModelLoaded", FrameModel)
+    model:SetScript("OnEnter", function() hint:Show() end)
+    model:SetScript("OnLeave", function() hint:Hide() end)
+    model:EnableMouseWheel(true)
+    model:SetScript("OnMouseWheel", function(m, delta)
+        local v = View(true)
+        v.zoom = math.max(0.3, math.min(1.2, v.zoom - delta * 0.05))
+        FrameModel(m)
+    end)
+    model:SetScript("OnMouseDown", function(m, button)
+        local x, y = GetCursorPosition()
+        if button == "RightButton" then m.fromY = y else m.from = x end
+    end)
     model:SetScript("OnUpdate", function(m)
         -- Going from one item to the next leaves the first and enters the second: dress once, for the last.
         if m.stale then O.Dress() end
+        if m.fromY then
+            if IsMouseButtonDown("RightButton") then
+                local _, y = GetCursorPosition()
+                local v = View(true)
+                local lift = v.lift + (y - m.fromY) / m:GetEffectiveScale() * v.zoom / UNIT
+                v.lift = math.max(-1.5, math.min(1.5, lift))
+                m.fromY = y
+                FrameModel(m)
+            else m.fromY = nil end
+        end
         if not m.from then return end
         if not IsMouseButtonDown("LeftButton") then m.from = nil return end
         local x = GetCursorPosition()
@@ -537,6 +585,7 @@ function O.Dress()
     if not over then
         model:SetUnit("player")
         model:SetFacing(model.facing)
+        FrameModel(model)
     end
     if try and model.TryOn then pcall(model.TryOn, model, try) end
 end
