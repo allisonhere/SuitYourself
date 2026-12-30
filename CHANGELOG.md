@@ -3,10 +3,10 @@
 ## 1.0.1
 
 ### Added
-- **Zoom and move your character.** Scroll to zoom and right-drag to move up or down. Each character remembers its own view.
+- **Zoom and move your character.** Scroll to zoom and right-drag to move.
 
 ### Fixed
-- **Your character** is bigger and centered in the frame.
+- **Your character** is bigger and centered, framed as in the game's character window.
 
 ## 1.0.0
 

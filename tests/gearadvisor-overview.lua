@@ -16,9 +16,6 @@ assert(loadfile("Modules/GearAdvisor/EquipRules.lua"))("SuitYourself", T)
 assert(loadfile("Modules/StatTips/StatTips.lua"))("SuitYourself", T)
 assert(loadfile("Modules/Market/Overview.lua"))("SuitYourself", T)
 local O = T.GearAdvisor.Overview
-SuitYourselfDB = {}
-local who = "Dwarf"
-function T:CharacterKey() return who end
 
 local function Entry(id, loc, worth, slot, replaces, rank)
     return { id = id, key = "k" .. id, price = id, loc = loc, worth = worth, useful = worth, rank = rank or worth, slot = slot, replaces = replaces }
@@ -128,7 +125,10 @@ _, why, rows = Rows(Entry(99, "INVTYPE_HEAD", 1, 1, { 1 }), 1)
 assert(#rows == 0 and why:find("loaded"))
 
 -- the view: hover previews, a click keeps the slot and dresses the character, closing lets go
-local shownModel = {}
+local shownModel, scenes, hand, drawn = {}, 0, nil, nil
+local actor = { TryOn = function(_, link, h) shownModel[#shownModel + 1] = link; hand = h end, SetSheathed = function(_, v) drawn = not v end }
+ModelSceneUtil = { SetPlayerActor = function() shownModel = { "worn" } end }
+function ModelSceneUtil.SetUpCharacterSheetScene() scenes = scenes + 1; shownModel = { "worn" } end
 local function Frame()
     local f = { shown = true, w = 0, h = 0 }
     function f:IsVisible() return self.shown end
@@ -142,12 +142,9 @@ local function Frame()
     function f:GetHeight() return self.h end
     function f:SetScript(n, fn) self[n] = fn end
     function f:CreateTexture() return Frame() end
-    function f:SetUnit() shownModel = { "worn" } end
     function f:GetFrameLevel() return 1 end
-    function f:GetEffectiveScale() return 1 end
-    function f:SetCamDistanceScale(v) self.cam = v end
-    function f:SetPosition(_, _, z) self.z = z end
-    function f:TryOn(link) shownModel[#shownModel + 1] = link end
+    function f:HookScript(n, fn) self[n] = fn end
+    function f:GetPlayerActor() return actor end
     return setmetatable(f, { __index = function(_, k) if k:match("^%u") then return function() end end end })
 end
 CreateFrame = function() return Frame() end
@@ -248,7 +245,7 @@ do
     local mace = Entry(120, "INVTYPE_WEAPONMAINHAND", 2, 16, { 16 })
     stats["item:120"] = { ITEM_MOD_STRENGTH_SHORT = 9 }
     O.Refresh(panel, { two, mace })
-    Slot(16).OnClick(Slot(16)); assert(shownModel[2] == "item:5")
+    Slot(16).OnClick(Slot(16)); assert(shownModel[2] == "item:5" and hand == "MAINHANDSLOT" and drawn, "a weapon is drawn, in its own hand")
     local row
     for _, b in ipairs(f.ranks) do if b.entry == mace then row = b end end
     row.OnEnter(row); Tick()
@@ -263,21 +260,8 @@ do
     Slot(11).OnClick(Slot(11))
 end
 f.sort.OnClick(); assert(T.db.market.overviewSort == "VALUE" and refreshed == 1 and O.selected == nil)
-do -- zoom and height: a default for everyone, then what each character was set to, kept in its limits
-    local m, y, held = f.model, 100, true
-    GetCursorPosition = function() return 0, y end
-    IsMouseButtonDown = function(b) return b == "RightButton" and held end
-    m.cam, m.z = nil, nil; m.OnModelLoaded(m)
-    assert(m.cam == 0.58 and m.z == 0.5 and not SuitYourselfDB.views, "the default saves nothing")
-    m.OnMouseWheel(m, 1); assert(math.abs(m.cam - 0.53) < 1e-9, "scrolling up comes closer")
-    m.OnMouseDown(m, "RightButton"); y = 150; m.OnUpdate(m)
-    local lifted = m.z; assert(lifted > 0.5, "dragging up raises the character")
-    held = false; y = 300; m.OnUpdate(m); m.OnUpdate(m); assert(m.z == lifted, "letting go stops it")
-    for _ = 1, 30 do m.OnMouseWheel(m, 1) end; assert(m.cam == 0.3)
-    for _ = 1, 30 do m.OnMouseWheel(m, -1) end; assert(m.cam == 1.2)
-    who = "Tauren"; m.OnModelLoaded(m); assert(m.cam == 0.58 and m.z == 0.5, "another character has its own")
-    who = "Dwarf"; m.OnModelLoaded(m); assert(m.cam == 1.2 and m.z == lifted)
-end
+assert(scenes == 1 and hand == nil, "trying things on keeps the camera where you put it")
+f.model.OnShow(f.model); assert(scenes == 2, "opening again starts from the game's own view")
 O.Refresh(panel, {}, "Scan the auction house first")
 assert(f.none.shown and f.none.text:find("Scan") and f.slotName.text == "Your character" and not f.ranks[1].shown)
 O.Reset(); O.Hide(); assert(not f.shown)

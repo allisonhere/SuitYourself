@@ -74,6 +74,7 @@ local function Client()
     scripts, printed = {}, {}
     CreateFrame = Frame
     UIParent = Frame("Frame")
+    ModelSceneUtil = { SetUpCharacterSheetScene = function() end, SetPlayerActor = function() end }
     GameTooltip = Frame("GameTooltip")
     UISpecialFrames, SlashCmdList, StaticPopupDialogs = {}, {}, {}
     print = function(text) printed[#printed + 1] = text end

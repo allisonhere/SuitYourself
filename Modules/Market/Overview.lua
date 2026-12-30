@@ -337,25 +337,8 @@ local function BuildSlot(f, def, size)
     return b
 end
 
--- The game's own camera leaves the character small and low in a tall frame. `zoom` is how far the camera
--- stands (1 is the game's distance) and `lift` how far the character is raised, in the model's own units.
--- UNIT is about how many pixels one of those is at the game's distance.
-local UNIT = 113
-local function View(change)
-    local views = SuitYourselfDB.views or {}
-    local key = T:CharacterKey()
-    local v = views[key] or { zoom = 0.58, lift = 0.5 }
-    if change then SuitYourselfDB.views, views[key] = views, v end
-    return v
-end
-
-local function FrameModel(model)
-    local v = View()
-    if model.SetCamDistanceScale then model:SetCamDistanceScale(v.zoom) end
-    model:SetPosition(0, 0, v.lift)
-end
-
--- The character on the game's own backdrop for its race. Drag to turn it.
+-- The character as in the game's character window: its backdrop, and its camera set for each race, which also
+-- turns, zooms and moves the character with the mouse. Every opening starts from that view.
 local function BuildModel(f, g)
     local host = CreateFrame("Frame", nil, f)
     host:SetPoint("TOPLEFT", g.slot + 14, -14)
@@ -378,54 +361,22 @@ local function BuildModel(f, g)
     host.BackgroundOverlay:SetAlpha(0.4)
     if type(SetPaperDollBackground) == "function" then pcall(SetPaperDollBackground, host, "player") end
 
-    local ok, model = pcall(CreateFrame, "DressUpModel", nil, host)
-    if not (ok and model) then model = CreateFrame("PlayerModel", nil, host) end
+    local model = CreateFrame("ModelScene", nil, host, "PanningModelSceneMixinTemplate")
     model:SetPoint("TOPLEFT", 1, -1)
     model:SetPoint("BOTTOMRIGHT", -1, 1)
-    model:EnableMouse(true)
-    model.facing = 0
     -- On its own frame, because text of the frame behind would be hidden by the character.
     local over = CreateFrame("Frame", nil, host)
     over:SetAllPoints()
-    over:SetFrameLevel(host:GetFrameLevel() + 5)
+    over:SetFrameLevel(model:GetFrameLevel() + 5)
     local hint = S.Text(over, 10, S.C.muted)
     hint:SetPoint("BOTTOM", 0, 6)
     hint:SetText("Scroll to zoom, right-drag to move")
     hint:Hide()
-    model:SetScript("OnShow", function() O.worn = nil; O.Dress() end)
-    model:SetScript("OnModelLoaded", FrameModel)
-    model:SetScript("OnEnter", function() hint:Show() end)
-    model:SetScript("OnLeave", function() hint:Hide() end)
-    model:EnableMouseWheel(true)
-    model:SetScript("OnMouseWheel", function(m, delta)
-        local v = View(true)
-        v.zoom = math.max(0.3, math.min(1.2, v.zoom - delta * 0.05))
-        FrameModel(m)
-    end)
-    model:SetScript("OnMouseDown", function(m, button)
-        local x, y = GetCursorPosition()
-        if button == "RightButton" then m.fromY = y else m.from = x end
-    end)
-    model:SetScript("OnUpdate", function(m)
-        -- Going from one item to the next leaves the first and enters the second: dress once, for the last.
-        if m.stale then O.Dress() end
-        if m.fromY then
-            if IsMouseButtonDown("RightButton") then
-                local _, y = GetCursorPosition()
-                local v = View(true)
-                local lift = v.lift + (y - m.fromY) / m:GetEffectiveScale() * v.zoom / UNIT
-                v.lift = math.max(-1.5, math.min(1.5, lift))
-                m.fromY = y
-                FrameModel(m)
-            else m.fromY = nil end
-        end
-        if not m.from then return end
-        if not IsMouseButtonDown("LeftButton") then m.from = nil return end
-        local x = GetCursorPosition()
-        m.facing = m.facing + (x - m.from) * 0.01
-        m.from = x
-        m:SetFacing(m.facing)
-    end)
+    model:HookScript("OnShow", function() O.worn = nil; O.Dress() end)
+    model:HookScript("OnEnter", function() hint:Show() end)
+    model:HookScript("OnLeave", function() hint:Hide() end)
+    -- Going from one item to the next leaves the first and enters the second: dress once, for the last.
+    model:HookScript("OnUpdate", function(m) if m.stale then O.Dress() end end)
     return model
 end
 
@@ -568,6 +519,7 @@ function O.Reset()
 end
 
 -- Put your worn gear on the character, and over it the item on show for the open slot. Only when either changed.
+local HAND = { [16] = "MAINHANDSLOT", [17] = "SECONDARYHANDSLOT" }
 function O.Dress()
     local model = O.frame and O.frame.model
     if not (model and model:IsVisible()) then return end
@@ -576,18 +528,19 @@ function O.Dress()
     for i, def in ipairs(SLOTS) do links[i] = Call(GetInventoryItemLink, "player", def[1]) or "" end
     local e = O.pinned and Current()
     local try, slot = e and ItemLink(e) or nil, e and (e.slot or O.pinned) or nil
-    local worn = table.concat(links, "/")
+    local worn, fresh = table.concat(links, "/"), O.worn == nil
     if worn == O.worn and try == O.tried then return end
     -- Another item for the same slot goes over the last one. Weapons start again from what you wear, because a
     -- two-hander also empties the off hand.
     local over = worn == O.worn and try and O.tried and slot == O.triedSlot and slot < 16
     O.worn, O.tried, O.triedSlot = worn, try, slot
-    if not over then
-        model:SetUnit("player")
-        model:SetFacing(model.facing)
-        FrameModel(model)
-    end
-    if try and model.TryOn then pcall(model.TryOn, model, try) end
+    -- Just opened: the whole scene with its camera. After that only the character, so your zoom stays.
+    if fresh then ModelSceneUtil.SetUpCharacterSheetScene(model)
+    elseif not over then ModelSceneUtil.SetPlayerActor(model) end
+    local actor = try and model:GetPlayerActor()
+    if not actor then return end
+    if slot >= 16 then actor:SetSheathed(false) end
+    actor:TryOn(try, HAND[slot])
 end
 
 local function GainText(e)
