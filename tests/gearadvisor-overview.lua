@@ -145,6 +145,7 @@ local function Frame()
 end
 CreateFrame = function() return Frame() end
 local St = T.Style
+St.Tint = function(a) return { tint = a } end
 St.C = { text = { 1, 1, 1 }, muted = { 0.5, 0.5, 0.5 } }
 St.Tex, St.Text, St.Backdrop = function() return Frame() end, function() return Frame() end, function() end
 GetInventoryItemTexture = function() return nil end

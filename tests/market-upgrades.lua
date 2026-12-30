@@ -181,7 +181,7 @@ UISpecialFrames = {}
 AuctionHouseFrame = Frame()
 -- Style is captured at load, so reload the module with a stub style
 local S = { C = { text = { 1, 1, 1 }, muted = { .5, .5, .5 } }, Text = function() return Frame() end, Backdrop = function() end,
-    Tex = function() return Frame() end, Accent = function(o) return o end, SetGradient = function() end,
+    Tex = function() return Frame() end, Accent = function(o) return o end, Tint = function(a) return { tint = a } end, SetGradient = function() end,
     OnAccent = function(fn) fn() end }
 T.Style = S
 assert(loadfile('Modules/Market/Upgrades.lua'))('SuitYourself', T)

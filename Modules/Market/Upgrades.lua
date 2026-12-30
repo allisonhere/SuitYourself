@@ -869,9 +869,8 @@ local function QualityColor(q)
 end
 M.QualityColor = QualityColor
 
--- Gold, or with Tempus the color of its settings window (Core\Init.lua sets it before anything is drawn).
+-- Gold, or with Tempus the accent picked there. The table is changed in place (S.SetAccent).
 local GOLD = T.accent
-local function Paint(tex, c, a) tex:SetVertexColor(c[1], c[2], c[3], a or 1) return tex end
 
 -- A thin bar beside a scroll frame that shows there is more and where you are. Hidden when all of it fits.
 local function ScrollThumb(parent, sf, content)
@@ -879,7 +878,7 @@ local function ScrollThumb(parent, sf, content)
     track:SetPoint("TOPLEFT", sf, "TOPRIGHT", 3, 0)
     track:SetPoint("BOTTOMLEFT", sf, "BOTTOMRIGHT", 3, 0)
     track:SetWidth(3)
-    local thumb = Paint(S.Tex(parent, "OVERLAY"), GOLD, 0.6)
+    local thumb = S.Accent(S.Tex(parent, "OVERLAY"), 0.6)
     thumb:SetWidth(3)
     function sf.UpdateThumb()
         local view, total = sf:GetHeight(), content:GetHeight()
@@ -1115,9 +1114,9 @@ function M.BuildDetail(p, g)
     d.find = CreateFrame("Button", nil, d)
     d.find:SetSize(g.single and W - 130 or W, ACTION_H)
     d.find:SetPoint("BOTTOMRIGHT", -12, 10)
-    d.find.bg = S.Tex(d.find, "BACKGROUND", { GOLD[1], GOLD[2], GOLD[3], 0.24 })
+    d.find.bg = S.Tex(d.find, "BACKGROUND", S.Tint(0.24))
     d.find.bg:SetAllPoints()
-    d.find.hover = S.Tex(d.find, "HIGHLIGHT", { GOLD[1], GOLD[2], GOLD[3], 0.18 })
+    d.find.hover = S.Tex(d.find, "HIGHLIGHT", S.Tint(0.18))
     d.find.hover:SetAllPoints()
     d.find.text = S.Text(d.find, 12, GOLD)
     d.find.text:SetPoint("CENTER")
@@ -1128,7 +1127,7 @@ function M.BuildDetail(p, g)
     d.mathHead = S.Text(c, 12, GOLD)
     d.mathHead:SetWidth(W)
     d.mathHead:SetText("What changes")
-    d.rule = Paint(S.Tex(c, "ARTWORK"), GOLD, 0.5)
+    d.rule = S.Accent(S.Tex(c, "ARTWORK"), 0.5)
     d.rule:SetSize(W, 1)
     d.facts = {}
     for _, name in ipairs({ "Score", "Trust", "Why" }) do
@@ -1329,7 +1328,7 @@ local function BuildFrame(p)
     p.band:SetPoint("TOPLEFT", 1, -1)
     p.band:SetPoint("TOPRIGHT", -1, -1)
     p.band:SetHeight(HEADER_H - 1)
-    p.rule = Paint(S.Tex(p, "ARTWORK"), GOLD, 0.6)
+    p.rule = S.Accent(S.Tex(p, "ARTWORK"), 0.6)
     p.rule:SetPoint("TOPLEFT", p.band, "BOTTOMLEFT", 0, 0)
     p.rule:SetPoint("TOPRIGHT", p.band, "BOTTOMRIGHT", 0, 0)
     p.rule:SetHeight(1)
@@ -1350,9 +1349,9 @@ end
 local function Chip(parent, label, width, onClick)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(width, 22)
-    b.bg = S.Tex(b, "BACKGROUND", { GOLD[1], GOLD[2], GOLD[3], 0.24 })
+    b.bg = S.Tex(b, "BACKGROUND", S.Tint(0.24))
     b.bg:SetAllPoints()
-    b.hover = S.Tex(b, "HIGHLIGHT", { GOLD[1], GOLD[2], GOLD[3], 0.14 })
+    b.hover = S.Tex(b, "HIGHLIGHT", S.Tint(0.14))
     b.hover:SetAllPoints()
     b.text = S.Text(b, 11, GOLD)
     b.text:SetPoint("CENTER")
@@ -1512,12 +1511,12 @@ function M:BuildPanel(p, g)
         r.hbg = S.Tex(r, "BACKGROUND", nil, 1)
         r.hbg:SetAllPoints()
         r.hbg:Hide()
-        r.hline = Paint(S.Tex(r, "ARTWORK"), GOLD, 0.5)
+        r.hline = S.Accent(S.Tex(r, "ARTWORK"), 0.5)
         r.hline:SetPoint("BOTTOMLEFT", 0, 0)
         r.hline:SetPoint("BOTTOMRIGHT", 0, 0)
         r.hline:SetHeight(1)
         r.hline:Hide()
-        r.sel = Paint(S.Tex(r, "ARTWORK"), GOLD, 1)
+        r.sel = S.Accent(S.Tex(r, "ARTWORK"), 1)
         r.sel:SetPoint("TOPLEFT", 0, 0)
         r.sel:SetPoint("BOTTOMLEFT", 0, 0)
         r.sel:SetWidth(3)
@@ -1544,7 +1543,7 @@ function M:BuildPanel(p, g)
         r.score:SetPoint("RIGHT", -162, 0)
         r.score:SetWidth(56)
         r.score:SetJustifyH("RIGHT")
-        r.meter = Paint(S.Tex(r, "ARTWORK"), GOLD, 0.45)       -- one flat bar: this listing's score against the best in its slot
+        r.meter = S.Accent(S.Tex(r, "ARTWORK"), 0.45)       -- one flat bar: this listing's score against the best in its slot
         r.meter:SetPoint("BOTTOMLEFT", 35, 1)
         r.meter:SetHeight(2)
         r.meter:Hide()
@@ -1583,9 +1582,9 @@ function M:BuildPanel(p, g)
     end
     -- Flat colors only: a quiet gold wash on hover and behind the slot headers.
     for _, r in ipairs(p.rows) do
-        r.hl:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.12)
-        r.hbg:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.07)
-        r.meter:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.45)
+        S.Accent(r.hl, 0.12)
+        S.Accent(r.hbg, 0.07)
+        S.Accent(r.meter, 0.25)
     end
     -- Item data arrives asynchronously; refresh the open panel as it lands.
     p:SetScript("OnShow", function(f)
@@ -1749,6 +1748,30 @@ function M:SetView(view)
     self:RefreshUpgrades()
 end
 
+-- The chosen source and view stand out from the others.
+local function PaintChips(p, source, character)
+    local function Paint(b, on)
+        S.Accent(b.bg, on and 0.42 or 0.12)
+        b.text:SetTextColor(on and 1 or GOLD[1], on and 1 or GOLD[2], on and 1 or GOLD[3])
+    end
+    for _, b in ipairs(p.sources) do Paint(b, b.key == source) end
+    for _, b in ipairs(p.views) do Paint(b, (b.key == "CHARACTER") == character) end
+end
+
+-- The accent changed: repaint what depends on what is chosen, without looking for upgrades again. A panel that
+-- is closed is painted when it opens.
+function M:PaintAccent()
+    local p = self.upgradePanel
+    if not (p and p:IsVisible()) then return end
+    local character = (p.view or T.db.market.upgradeView) == "CHARACTER"
+    PaintChips(p, T.db.market.upgradeSource or "ALL", character)
+    self:UpdateHeaders()
+    for _, r in ipairs(p.rows) do
+        if r.header then r.name:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
+    end
+    if character then T.GearAdvisor.Overview.Show() end
+end
+
 function M:RefreshUpgrades()
     local p = self.upgradePanel
     if not (p and p:IsVisible()) then return end
@@ -1778,22 +1801,13 @@ function M:RefreshUpgrades()
     local _, build, buildWhy = M.RoleWeights(select(2, UnitClass("player")))
     p.build:SetText(build and ("Scored as |cffffffff%s|r (%s)"):format(build, ROLE_WHY[buildWhy] or "assumed, pick one in settings") or "")
     local source = T.db.market.upgradeSource or "ALL"
-    for _, b in ipairs(p.sources or {}) do
-        local on = b.key == source
-        b.bg:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], on and 0.42 or 0.12)
-        b.text:SetTextColor(on and 1 or GOLD[1], on and 1 or GOLD[2], on and 1 or GOLD[3])
-    end
+    PaintChips(p, source, character)
     if p.equip then
         local Equip = T.GearAdvisor.Equip
         local ok, count = pcall(function() return Equip and Equip.Count and Equip.Count() or 0 end)
         count = ok and Num(count) and count or 0
         p.equip:SetShown(count > 0)
         p.equip.text:SetText(count == 1 and "Equip 1 upgrade" or ("Equip %d upgrades"):format(count))
-    end
-    for _, b in ipairs(p.views) do
-        local on = (b.key == "CHARACTER") == character
-        b.bg:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], on and 0.42 or 0.12)
-        b.text:SetTextColor(on and 1 or GOLD[1], on and 1 or GOLD[2], on and 1 or GOLD[3])
     end
     local wantsAuction = source == "ALL" or source == "AUCTION"
     local empty = #list == 0 and (wantsAuction and not Num(store.scanned) and "Scan the auction house first"

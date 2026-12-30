@@ -35,6 +35,8 @@ local function Frame(kind, name, parent)
     function m:GetWidth() return self.w end
     function m:GetHeight() return self.h end
     function m:GetStringHeight() return 12 end
+    function m:SetVertexColor(r, g, b, a) self.color = { r, g, b, a or 1 } end
+    function m:SetTextColor(r, g, b) self.color = { r, g, b, 1 } end
     function m:SetText(t) self.text = t end
     function m:GetText() return self.text end
     function m:HasFocus() return false end
@@ -194,7 +196,7 @@ end
 -- Tempus as this addon sees it: it announces that it uses us, and calls Load once its settings are ready.
 local function NewTempus(off)
     local t = { usesSuitYourself = true, accent = { 0, 1, 0 }, pageSections = { { key = "general" }, { key = "buffs" } }, pages = {}, plugins = {},
-        UI = {}, Style = { Backdrop = function() end, ApplyFont = function() end }, Bags = { Characters = {} }, Options = {} }
+        UI = {}, Style = { Backdrop = function() end, ApplyFont = function() end, OnAccent = function(fn) accentChanged = fn; fn() end }, Bags = { Characters = {} }, Options = {} }
     function t:PluginEnabled() return not off end
     function t:RegisterPlugin(key, def) self.plugins[key] = def end
     function t:RegisterPage(section, def) self.pages[#self.pages + 1] = { section, def } end
@@ -245,6 +247,20 @@ do
     Go("suit_upgrades"); Clean(T)
     assert(panel.parent == all and panel.table:IsVisible() and not panel.detail:IsVisible() and not O.frame:IsVisible(), "the same panel, as the list")
     assert(T.db.market.upgradeView == "CHARACTER", "which page is open is not the window's view")
+    -- a new accent repaints it at once, the chosen tab included, and does not look for upgrades again
+    local function Colored(o) return o.color and table.concat(o.color, ",", 1, 3) or "" end
+    local finds, find = 0, M.FindAll
+    M.FindAll = function(...) finds = finds + 1 return find(...) end
+    Tempus.accent[1], Tempus.accent[2], Tempus.accent[3] = 0.5, 0.25, 1
+    accentChanged(); Clean(T)
+    assert(Colored(panel.corner.bg) == "0.5,0.25,1" and panel.corner.bg.color[4] == 0.24 and Colored(panel.corner.text) == "0.5,0.25,1", Colored(panel.corner.bg))
+    assert(panel.sources[1].key == "ALL" and panel.sources[1].bg.color[4] == 0.42 and Colored(panel.sources[1].text) == "1,1,1", "the chosen tab still stands out")
+    assert(panel.sources[2].bg.color[4] == 0.12 and Colored(panel.sources[2].text) == "0.5,0.25,1")
+    assert(Colored(O.frame.head) == "0.5,0.25,1" and Colored(panel.build) ~= "0.5,0.25,1", "gold parts only")
+    assert(T.accentHex == "8040ff" and finds == 0)
+    Go("suit_character"); accentChanged(); assert(finds == 1, "only opening the page looks for upgrades")
+    Tempus.accent[1] = 1; accentChanged(); assert(finds == 1 and Colored(O.frame.head) == "1,0.25,1"); Clean(T)
+    M.FindAll = find; Go("suit_upgrades")
     -- an item takes the list's place, and Back returns
     M.pinnedKey = "x"; M:ShowPane(); assert(panel.detail:IsVisible() and not panel.table:IsVisible())
     panel.back.onOnClick(); assert(panel.table:IsVisible() and not M.pinnedKey)

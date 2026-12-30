@@ -140,10 +140,8 @@ local PLUGIN = "suityourself"
 -- Our pages in the Tempus settings window. They are written for the page methods both windows share.
 local function JoinTempus(tempus)
     T.UI = tempus.UI
-    -- The gold of the Royal settings, or the accent picked in Tempus. Changed in place, before anything is drawn.
-    local c = tempus.UI.royal and { 0.94, 0.72, 0.43 } or tempus.accent
-    T.accent[1], T.accent[2], T.accent[3] = c[1], c[2], c[3]
-    T.accentHex = ("%02x%02x%02x"):format(c[1] * 255 + 0.5, c[2] * 255 + 0.5, c[3] * 255 + 0.5)
+    -- Now, and whenever it changes: picked in the settings, or on entering and leaving combat.
+    tempus.Style.OnAccent(function() T.Style.SetAccent(tempus.accent) end)
     for i, section in ipairs(tempus.pageSections) do
         if section.key == "buffs" then
             table.insert(tempus.pageSections, i, { key = PLUGIN, label = "Suit Yourself" })
