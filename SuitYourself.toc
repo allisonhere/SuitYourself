@@ -6,6 +6,7 @@
 ## IconTexture: Interface\Icons\INV_Chest_Chain_05
 ## SavedVariables: SuitYourselfDB
 ## X-Website: https://github.com/allisonhere/Tempus
+## X-Curse-Project-ID: 1921352
 
 # Works alone. Tempus lists this addon as an optional dependency, so when both are installed this one loads
 # first and Tempus picks up its tables (Core\Init.lua, T.Load).
