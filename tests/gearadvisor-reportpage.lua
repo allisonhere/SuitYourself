@@ -9,7 +9,7 @@ assert(confirmed and confirmed.text:find("no character, realm, account", 1, true
 assert(shown == nil, "nothing opens until the notice is accepted")
 confirmed.accept()
 assert(shown, "accepting opens the report to copy")
-assert(T.GEAR_REPORT_URL:find("^https://github%.com/allisonhere/Tempus/issues/new"), "the link is a new issue on the Tempus page")
+assert(T.GEAR_REPORT_URL:find("^https://github%.com/allisonhere/SuitYourself/issues/new"), "the link is a new issue on this addon's page")
 
 -- The Settings page is made of blocks, and leads with the button that opens the window.
 local page

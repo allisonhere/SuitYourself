@@ -8,3 +8,7 @@ Thumbs.db
 # Local scratch: screenshots, design packages, anything not shipped
 work/
 __pycache__/
+
+# Raw screenshots
+branding/main*.png
+branding/list.png

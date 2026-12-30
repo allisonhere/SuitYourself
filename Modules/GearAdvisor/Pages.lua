@@ -3,7 +3,7 @@ local _, T = ...
 
 -- Where a copied report is pasted: a new issue on the Tempus GitHub page. An addon cannot reach the internet,
 -- so the player carries the text there.
-T.GEAR_REPORT_URL = "https://github.com/allisonhere/Tempus/issues/new?title=Gear+data+report"
+T.GEAR_REPORT_URL = "https://github.com/allisonhere/SuitYourself/issues/new?title=Gear+data+report"
 
 local DISCLAIMER = "Gear Reporter\n\nThis opens a text report for the author, to help improve Suit Yourself. It contains your class and level, "
     .. "the talents you have points in, the talent tree, and the gear you wear and carry with its stats.\n\n"
