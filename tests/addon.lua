@@ -2,8 +2,21 @@
 -- still has it built in, and as an update that brings saved data along.
 local scripts, printed
 local function Frame(kind, name, parent)
-    local f = { shown = true, kind = kind, name = name, parent = parent, w = 100, h = 20, events = {}, points = {} }
+    local f = { shown = true, kind = kind, name = name, parent = parent, w = 100, h = 20, events = {}, points = {}, kids = {} }
     local m = {}
+    if parent then parent.kids[f] = true end
+    -- Showing or hiding a frame tells every shown frame inside it, as in the game.
+    local function Tell(frame, event)
+        if frame["on" .. event] then frame["on" .. event](frame) end
+        local kids = {}
+        for kid in pairs(frame.kids) do kids[#kids + 1] = kid end
+        for _, kid in ipairs(kids) do if kid.shown and kid.parent == frame then Tell(kid, event) end end
+    end
+    function m:IsVisible()
+        local at = self
+        while at do if not at.shown then return false end at = at.parent end
+        return true
+    end
     function m:SetScript(event, fn) self["on" .. event] = fn end
     function m:GetScript(event) return self["on" .. event] end
     function m:HookScript(event, fn)
@@ -12,11 +25,10 @@ local function Frame(kind, name, parent)
     end
     function m:HasScript() return true end
     function m:RegisterEvent(event) self.events[event] = true end
-    function m:Show() local was = self.shown; self.shown = true; if not was and self.onOnShow then self.onOnShow(self) end end
-    function m:Hide() local was = self.shown; self.shown = false; if was and self.onOnHide then self.onOnHide(self) end end
+    function m:Show() local was = self.shown; self.shown = true; if not was and self:IsVisible() then Tell(self, "OnShow") end end
+    function m:Hide() local was = self:IsVisible(); self.shown = false; if was then Tell(self, "OnHide") end end
     function m:SetShown(v) if v then self:Show() else self:Hide() end end
     function m:IsShown() return self.shown end
-    function m:IsVisible() return self.shown end
     function m:SetSize(w, h) self.w, self.h = w, h end
     function m:SetWidth(w) self.w = w end
     function m:SetHeight(h) self.h = h end
@@ -33,7 +45,11 @@ local function Frame(kind, name, parent)
     function m:GetVerticalScroll() return self.scroll or 0 end
     function m:GetFrameLevel() return 1 end
     function m:GetFrameStrata() return "MEDIUM" end
-    function m:SetParent(p) self.parent = p end
+    function m:SetParent(p)
+        if self.parent then self.parent.kids[self] = nil end
+        self.parent = p
+        if p then p.kids[self] = true end
+    end
     function m:GetParent() return self.parent end
     function m:CreateTexture() return Frame("Texture") end
     function m:CreateFontString() return Frame("FontString") end
@@ -126,7 +142,11 @@ SlashCmdList.SUITYOURSELF(""); assert(not SuitYourselfFrame:IsShown(), "and clos
 -- every settings page builds with our own controls
 SlashCmdList.SUITYOURSELF("settings")
 assert(SuitYourselfOptionsFrame:IsShown() and T.Options.current == "gearadvisor")
-for _, def in ipairs(T.pages) do T:OpenSettings(def.key) assert(T.Options.current == def.key) end
+for _, def in ipairs(T.pages) do
+    if not def.hosted then T:OpenSettings(def.key) assert(T.Options.current == def.key) end
+end
+SlashCmdList.SUITYOURSELF("page"); assert(SuitYourselfFrame:IsShown(), "no Tempus: the page command is the window")
+SlashCmdList.SUITYOURSELF("page"); assert(not SuitYourselfFrame:IsShown())
 -- the report asks first, then shows its text and the full link, and either can be selected again to copy
 local asked
 StaticPopup_Show = function(name) asked = StaticPopupDialogs[name] end
@@ -197,7 +217,63 @@ assert(T.Bags == Tempus.Bags, "its parts are found")
 assert(Tempus.pageSections[2].key == "suityourself" and #Tempus.pages == #T.pages and Tempus.plugins.suityourself)
 for _, page in ipairs(Tempus.pages) do assert(page[1] == "suityourself" and page[2].plugin == "suityourself") end
 T:OpenSettings("market"); assert(Tempus.Options.opened == "market" and SuitYourselfOptionsFrame == nil, "settings open in the Tempus window")
-T.Command(""); Clean(T); assert(SuitYourselfFrame:IsShown())
+assert(T.accent[2] == 1 and T.accentHex == "00ff00", "it takes the color picked in Tempus")
+
+-- the view as pages of the Tempus window, which shows one page at a time
+do
+    local M, O = T.Market, T.GearAdvisor.Overview
+    local tempusWindow = Frame("Frame", nil, UIParent)
+    tempusWindow:Hide()
+    local holders, pages = {}, {}
+    for _, page in ipairs(Tempus.pages) do
+        local key = page[2].key
+        if key == "suit_character" or key == "suit_upgrades" then
+            pages[key] = Frame("Frame", nil, tempusWindow)
+            pages[key]:Hide()
+            page[2].build({ Fill = function(_, widget, label)
+                assert(label:find("Suit Yourself")); widget:SetParent(pages[key]); holders[key] = widget; widget:Refresh()
+            end })
+        end
+    end
+    local function Go(key) for k, page in pairs(pages) do if k ~= key then page:Hide() end end pages[key]:Show() end
+    local character, all = holders.suit_character, holders.suit_upgrades
+    assert(M.pagePanel == nil, "nothing is built until a page is looked at")
+    tempusWindow:Show(); Go("suit_character"); Clean(T)
+    local panel = M.pagePanel
+    assert(panel:IsVisible() and panel.parent == character and M.upgradePanel == panel and O.frame:IsVisible() and SuitYourselfFrame == nil)
+    assert(panel.w == 618 and panel.h == 526 and #O.frame.stats == 8, "the narrower layout")
+    Go("suit_upgrades"); Clean(T)
+    assert(panel.parent == all and panel.table:IsVisible() and not panel.detail:IsVisible() and not O.frame:IsVisible(), "the same panel, as the list")
+    assert(T.db.market.upgradeView == "CHARACTER", "which page is open is not the window's view")
+    -- an item takes the list's place, and Back returns
+    M.pinnedKey = "x"; M:ShowPane(); assert(panel.detail:IsVisible() and not panel.table:IsVisible())
+    panel.back.onOnClick(); assert(panel.table:IsVisible() and not M.pinnedKey)
+    -- popped out: only the window is live, and the page says so
+    Go("suit_character")
+    local pageView = O.frame
+    panel.corner.onOnClick(); Clean(T)
+    assert(SuitYourselfFrame:IsVisible() and not panel:IsVisible() and M.upgradePanel == SuitYourselfFrame and O.frame ~= pageView and #O.frame.stats == 10)
+    assert(character.here:IsVisible() and character.away.text:find("own window"))
+    -- closing the window brings it back to the page
+    SuitYourselfFrame:Hide(); Clean(T)
+    assert(panel:IsVisible() and M.upgradePanel == panel and O.frame == pageView and not character.here:IsVisible() and character.away.text == "")
+    -- and so does the button on the page
+    T.Command(""); assert(SuitYourselfFrame:IsVisible() and not panel:IsVisible())
+    character.here.onOnClick(); assert(panel:IsVisible() and not SuitYourselfFrame:IsShown())
+    -- with Tempus closed nothing is worked out in the background, and /suit is the window alone
+    tempusWindow:Hide()
+    local finds, find = 0, M.FindAll
+    M.FindAll = function(...) finds = finds + 1 return find(...) end
+    M:RefreshUpgrades(); assert(finds == 0)
+    T.Command(""); assert(SuitYourselfFrame:IsVisible() and finds == 1)
+    T.Command(""); assert(not SuitYourselfFrame:IsShown() and finds == 1)
+    -- opened again where it was, once
+    tempusWindow:Show(); assert(panel:IsVisible() and M.upgradePanel == panel and finds == 1 + 1, "worked out once: " .. finds)
+    M.FindAll = find
+    T.Command("page"); assert(Tempus.Options.opened == "suit_character")
+    Clean(T); T.Command("")
+end
+assert(SuitYourselfFrame:IsShown())
 -- the next login: our own settings and newer prices are kept
 SuitYourselfDB.auctions["Realm-Alliance"].scanned = 500
 SuitYourselfDB.auctions["Realm-Alliance"].items[1].p = 9
@@ -217,6 +293,7 @@ assert(T.db.market.upgradeMaxGold == 12 and SuitYourselfDB.auctions["Realm-Allia
 -- switched off in Tempus
 Client(); T = Load(); Tempus = NewTempus(true); Tempus.UI = T.UI; T.Load(); Clean(T)
 assert(not T:ModuleEnabled("market") and not T:ModuleEnabled("stattips") and #Tempus.pages > 0, "off, and still listed to turn on again")
+local off = T.Market:PageHolder("CHARACTER"); T.Market:ShowOnPage(off); assert(off.away.text:find("turned off") and not T.Market.pagePanel)
 
 -- a Tempus with its own copy: rest, touch nothing, take the data over once Tempus is updated
 Client(); TempusDB = OldTempusDB()

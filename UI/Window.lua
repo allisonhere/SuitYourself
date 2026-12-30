@@ -7,9 +7,8 @@ T.Options = O
 
 local WIDTH, HEIGHT, SIDE = 740, 520, 160
 
--- Which parts are on, listed first. Tempus users have the same page.
-T:RegisterPage("suityourself", { key = "suit_parts", label = "Parts", order = 9, build = function(p)
-    p:Section("Suit Yourself", "Turn off the parts you do not want. Changes apply after a reload.")
+T:AddSettings(40, function(p)
+    p:Section("Parts", "Turn off the parts you do not want. Changes apply after a reload.")
     for _, key in ipairs(T.moduleOrder) do
         local module = T.modules[key]
         p:Add(T.UI.W.Check(module.label, function() return T.db.modules[key] ~= false end,
@@ -17,7 +16,7 @@ T:RegisterPage("suityourself", { key = "suit_parts", label = "Parts", order = 9,
     end
     p:Newline()
     p:Add(T.UI.W.Button("Reload UI", function() ReloadUI() end, "Applies the changes.", 200))
-end })
+end)
 
 local win
 
@@ -60,8 +59,10 @@ local function Build()
     win.scroll = scroll
 
     win.tabs, win.built = {}, {}
-    table.sort(T.pages, function(a, b) return a.order < b.order end)
-    for i, def in ipairs(T.pages) do
+    win.pages = {}
+    for _, def in ipairs(T.pages) do if not def.hosted then win.pages[#win.pages + 1] = def end end
+    table.sort(win.pages, function(a, b) return a.order < b.order end)
+    for i, def in ipairs(win.pages) do
         local b = CreateFrame("Button", nil, win)
         b:SetSize(SIDE, 26)
         b:SetPoint("TOPLEFT", 8, -46 - (i - 1) * 28)
@@ -78,7 +79,7 @@ local function Build()
 end
 
 function O:Select(key)
-    for i, def in ipairs(T.pages) do
+    for i, def in ipairs(win.pages) do
         local on = def.key == key
         win.tabs[i].bg:SetShown(on)
         local page = win.built[def.key]

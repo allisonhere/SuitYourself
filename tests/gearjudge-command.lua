@@ -2,7 +2,7 @@
 local printed, scored, reported = {}, {}, nil
 local T = { accentHex = "ff8800", GearAdvisor = {} }
 function T:Print(fmt, ...) printed[#printed + 1] = select("#", ...) > 0 and fmt:format(...) or fmt end
-function T:RegisterPage() end
+function T:AddSettings() end
 function T:NewModule() end
 T.GearAdvisor.Judge = {
     PercentText = function(p) return ("%+.1f%%"):format(p) end,

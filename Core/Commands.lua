@@ -15,6 +15,8 @@ local function Lines(fn)
 end
 
 local COMMANDS = {
+    -- The page in the Tempus window (/tempus gear), or the window without Tempus.
+    page = function() if T.hosted then T:OpenSettings("suit_character") else T.Market:ToggleUpgrades() end end,
     settings = function() T:OpenSettings() end,
     scan = function() T.Market:StartScan() end,
     plan = function(rest) T.Market:PrintPlan(tonumber(rest)) end,

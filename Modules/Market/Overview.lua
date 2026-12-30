@@ -9,12 +9,13 @@ local O = {}
 T.GearAdvisor.Overview = O
 
 local LIST_ROWS = 5         -- upgrades listed beside the character, and numbered in gold on its slots
-local STAT_ROWS = 10
-local SLOT, STEP = 42, 46
-local LEFT_W, RIGHT_X, RIGHT_W, HEIGHT = 450, 464, 346, 460
-local RANK_H = 34
-local GOLD = { 1, 0.80, 0.32 }
-local GREEN, RED, MUTED = "|cff66F27F", "|cffFF6B6B", "|cff8A93A0"
+local GOLD = T.accent
+local GREEN, RED = "|cff66F27F", "|cffFF6B6B"
+-- Sizes for the window and for the narrower page in Tempus. slot, step: a gear slot and the distance to the next;
+-- left: width of the character with its slots; right: where the column beside it starts, and its width; rank: height
+-- of a row in it; stats: rows of the stat table; cols: the widths of that table's columns.
+local WINDOW = { slot = 42, step = 46, left = 450, rightX = 464, right = 346, height = 460, rank = 34, stats = 10, cols = { 142, 58, 62, 60 } }
+local PAGE = { slot = 36, step = 40, left = 290, rightX = 298, right = 300, height = 424, rank = 33, stats = 8, cols = { 112, 52, 56, 56 } }
 
 -- Slot number, the game's name for it, ours, and where it sits: the same places as in the character window.
 local SLOTS = {
@@ -127,7 +128,7 @@ local ROWS = {
     { "int", "Intellect", "%d", Stat(4), "ITEM_MOD_INTELLECT_SHORT" },
     { "spi", "Spirit", "%d", Stat(5), "ITEM_MOD_SPIRIT_SHORT" },
     { "armor", "Armor", "%d", Armor },
-    { "dps", "Weapon damage per second", "%.1f", nil, "ITEM_MOD_DAMAGE_PER_SECOND_SHORT" },
+    { "dps", "Weapon DPS", "%.1f", nil, "ITEM_MOD_DAMAGE_PER_SECOND_SHORT" },
     { "ap", "Attack power", "%d", AttackPower },
     { "crit", "Crit chance", "%.2f%%", function() return GetCritChance() end },
     { "spellCrit", "Spell crit chance", "%.2f%%", SpellCrit },
@@ -302,10 +303,10 @@ local function OnClick(b)
     Open(O.pinned ~= b.slot and b.slot or nil)
 end
 
-local function BuildSlot(f, def)
+local function BuildSlot(f, def, size)
     local b = CreateFrame("Button", nil, f)
     b.slot, b.worn = def[1], true
-    b:SetSize(SLOT, SLOT)
+    b:SetSize(size, size)
     b.edge = S.Tex(b, "BACKGROUND")
     b.edge:SetAllPoints()
     b.back = S.Tex(b, "BORDER", { 0.05, 0.05, 0.06, 1 })
@@ -337,10 +338,10 @@ local function BuildSlot(f, def)
 end
 
 -- The character on the game's own backdrop for its race. Drag to turn it.
-local function BuildModel(f)
+local function BuildModel(f, g)
     local host = CreateFrame("Frame", nil, f)
-    host:SetPoint("TOPLEFT", SLOT + 14, -14)
-    host:SetSize(LEFT_W - 2 * (SLOT + 14), 8 * STEP - 4)
+    host:SetPoint("TOPLEFT", g.slot + 14, -14)
+    host:SetSize(g.left - 2 * (g.slot + 14), 8 * g.step - 4)
     S.Backdrop(host, { shadow = false })
     local w, h = host:GetWidth(), host:GetHeight()
     -- The four pieces of the character window's backdrop, in its proportions.
@@ -381,29 +382,31 @@ local function BuildModel(f)
 end
 
 function O.Build(p)
+    local g = p.g.single and PAGE or WINDOW
     local f = CreateFrame("Frame", nil, p)
-    f:SetPoint("TOPLEFT", 10, -M.BODY_Y)
-    f:SetSize(RIGHT_X + RIGHT_W, HEIGHT)
-    f.model = BuildModel(f)
+    f.g = g
+    f:SetPoint("TOPLEFT", 10, -p.g.body)
+    f:SetSize(g.rightX + g.right, g.height)
+    f.model = BuildModel(f, g)
     f.slots = {}
     local count = { L = 0, R = 0, B = 0 }
     for i, def in ipairs(SLOTS) do
-        local b = BuildSlot(f, def)
+        local b = BuildSlot(f, def, g.slot)
         local side, n = def[4], count[def[4]]
-        if side == "B" then b:SetPoint("TOPLEFT", LEFT_W / 2 + (n - 1.5) * STEP + 2, -(14 + 8 * STEP + 10))
-        else b:SetPoint("TOPLEFT", side == "L" and 4 or LEFT_W - SLOT - 4, -(14 + n * STEP)) end
+        if side == "B" then b:SetPoint("TOPLEFT", g.left / 2 + (n - 1.5) * g.step + 2, -(14 + 8 * g.step + 10))
+        else b:SetPoint("TOPLEFT", side == "L" and 4 or g.left - g.slot - 4, -(14 + n * g.step)) end
         count[side] = n + 1
         f.slots[i] = b
     end
 
     -- Beside it: what to upgrade next, then the slot you are looking at.
     local r = CreateFrame("Frame", nil, f)
-    r:SetPoint("TOPLEFT", RIGHT_X, 0)
-    r:SetSize(RIGHT_W, HEIGHT)
+    r:SetPoint("TOPLEFT", g.rightX, 0)
+    r:SetSize(g.right, g.height)
     r.bg = S.Tex(r, "BACKGROUND", { 1, 1, 1, 0.035 })
     r.bg:SetAllPoints()
     f.right = r
-    local W = RIGHT_W - 24
+    local W = g.right - 24
     f.head = S.Text(r, 13, GOLD)
     f.head:SetPoint("LEFT", r, "TOPLEFT", 12, -17)
     f.head:SetText("Upgrade next")
@@ -420,14 +423,14 @@ function O.Build(p)
         O.Reset()
         M:RefreshUpgrades()
     end)
-    f.sort:SetWidth(132)
+    f.sort:SetWidth(p.g.single and 118 or 132)
     f.sort:SetPoint("RIGHT", r, "TOPRIGHT", -12, -17)
     f.sort.text:SetFont(S.FONT, 10, "")
     f.ranks = {}
     for i = 1, LIST_ROWS do
         local b = CreateFrame("Button", nil, r)
-        b:SetSize(RIGHT_W - 12, RANK_H)
-        b:SetPoint("TOPLEFT", 6, -30 - (i - 1) * RANK_H)
+        b:SetSize(g.right - 12, g.rank)
+        b:SetPoint("TOPLEFT", 6, -30 - (i - 1) * g.rank)
         b.hl = S.Tex(b, "BACKGROUND", { GOLD[1], GOLD[2], GOLD[3], 0.12 }, 1)
         b.hl:SetAllPoints()
         b.hl:Hide()
@@ -468,11 +471,11 @@ function O.Build(p)
         f.model.stale = true
     end)
     f.none = S.Text(r, 12, S.C.muted)
-    f.none:SetPoint("CENTER", r, "TOP", 0, -30 - LIST_ROWS * RANK_H / 2)
+    f.none:SetPoint("CENTER", r, "TOP", 0, -30 - LIST_ROWS * g.rank / 2)
     f.none:SetWidth(W - 20)
     f.none:SetJustifyH("CENTER")
 
-    local y = 30 + LIST_ROWS * RANK_H + 6
+    local y = 30 + LIST_ROWS * g.rank + 6
     f.line = S.Tex(r, "ARTWORK", { 1, 1, 1, 0.1 })
     f.line:SetPoint("TOPLEFT", 12, -y)
     f.line:SetSize(W, 1)
@@ -483,19 +486,19 @@ function O.Build(p)
     f.swap = Fixed(r, 11, S.C.muted, W)
     f.swap:SetPoint("TOPLEFT", 12, -y - 24)
     y = y + 42
-    local cols = { { 0, 142, "LEFT" }, { 142, 58, "RIGHT" }, { 200, 62, "RIGHT" }, { 262, W - 262, "RIGHT" } }
     local function Row(at, color)
-        local row = {}
-        for i, c in ipairs(cols) do
-            row[i] = Fixed(r, 11, color, c[2], c[3])
-            row[i]:SetPoint("TOPLEFT", 12 + c[1], -at)
+        local row, x = {}, 12
+        for i, width in ipairs(g.cols) do
+            row[i] = Fixed(r, 11, color, width, i == 1 and "LEFT" or "RIGHT")
+            row[i]:SetPoint("TOPLEFT", x, -at)
+            x = x + width
         end
         return row
     end
     f.tableHead = Row(y, S.C.muted)
     for i, text in ipairs({ "Your character", "Now", "After", "Change" }) do f.tableHead[i]:SetText(text) end
     f.stats = {}
-    for i = 1, STAT_ROWS do f.stats[i] = Row(y + 1 + i * 14, S.C.text) end
+    for i = 1, g.stats do f.stats[i] = Row(y + 1 + i * 14, S.C.text) end
     f.note = Fixed(r, 10, S.C.muted, W)
     f.note:SetPoint("BOTTOMLEFT", 12, 38)
     f.act = Chip(r, 24, function()
@@ -584,7 +587,7 @@ function O.Fill()
             b.where:SetText(pick and LABEL[pick.slot] or ("Item level %d (%+d)"):format(e.level or 0, e.gain or 0))
             b.gain:SetText(GainText(e))
             b.price:SetText(M.SourceText(e, T.db.market.staleDays))
-            b.bar:SetWidth(math.max(2, (RIGHT_W - 46) * (top > 0 and Num(e.worth) and e.worth / top or 0)))
+            b.bar:SetWidth(math.max(2, (f.g.right - 46) * (top > 0 and Num(e.worth) and e.worth / top or 0)))
         end
     end
     local count = options and #options or #O.picks
@@ -593,7 +596,7 @@ function O.Fill()
     local more = options ~= nil and count > LIST_ROWS
     f.thumb:SetShown(more)
     if more then
-        local track = LIST_ROWS * RANK_H
+        local track = LIST_ROWS * f.g.rank
         local h = math.max(16, track * LIST_ROWS / count)
         f.thumb:SetHeight(h)
         f.thumb:ClearAllPoints()
@@ -641,8 +644,8 @@ function O.Show()
         cells[4]:SetText(row and row[4] ~= "" and ((row[5] and GREEN or RED) .. row[4] .. "|r") or "")
     end
     if e and e.note then note = "|cffE8A060" .. e.note .. "|r" end
-    if e and #rows > STAT_ROWS then
-        local left = #rows - STAT_ROWS
+    if e and #rows > #f.stats then
+        local left = #rows - #f.stats
         note = ("%d more %s.  "):format(left, left == 1 and "stat changes" or "stats change") .. (e.note and note or "")
     end
     f.note:SetText(note or "")
@@ -657,12 +660,10 @@ end
 
 -- Draw the view from the entries Suit Yourself found. `empty` says why there are none.
 function O.Refresh(p, list, empty)
-    local f = O.frame
-    if not f or O.parent ~= p then
-        O.parent = p
-        f = O.Build(p)
-        O.frame = f
-    end
+    -- The window and the page each have their own, and one of them is in use.
+    p.overview = p.overview or O.Build(p)
+    local f = p.overview
+    if O.frame ~= f then O.frame, O.worn, O.tried = f, nil, nil end
     O.offset, O.empty = O.offset or 0, empty
     O.picks, O.bySlot, O.options = O.Rank(list, T.db.market.overviewSort == "VALUE" and "VALUE" or "BIGGEST", M.CanDual())
     f:Show()

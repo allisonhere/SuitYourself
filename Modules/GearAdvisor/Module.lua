@@ -84,7 +84,7 @@ function JM.Command(rest)
     end
 end
 
-T:RegisterPage("suityourself", { key = "gearjudge", label = "Gear scores", order = 4.15, build = function(p)
+T:AddSettings(20, function(p)
     local cfg = function() return T.db.gearjudge end
     p:Section("Gear scores", "Suit Yourself's judgment, everywhere you decide about an item, not just at the auction house. The percent is how much better your whole character gets, by the same stat weights Suit Yourself ranks listings with, for the build chosen under Suit Yourself > Score gear as. The weights are community estimates, so treat it as a guide.")
     p:Check(cfg, "tooltip", "Show the upgrade percent on item tooltips", "A line under the item: for example +4.2% (green) or -1.3% (red), compared with what you wear in the slot it would take. Items you cannot use show nothing.")
@@ -93,7 +93,7 @@ T:RegisterPage("suityourself", { key = "gearjudge", label = "Gear scores", order
     p:Check(cfg, "alts", "Show upgrades for my other characters", "Tooltips and the bags say when an item you can hand on would improve another of your characters on this realm and faction, for example Better for Sultry (Hunter 34) +6.2%, and the bags mark it with a blue arrow. Each character is saved when you play it, so an alt shows up after you have logged in on it once with this on. Soulbound items are left out.")
     p:Check(cfg, "share", "Answer my group's gear score requests", "Suit Yourself and Sharpie's Gear Judge users can ask your group how much an item would help each member. Turn this off to stay silent. Only the item, the percent, the two scores, the slot and your build are sent; nothing else.")
     p:Paragraph("Type /suit judge <shift-click an item> to score one in chat, or /suit judge raid <item> to ask the raid (also party, guild and instance). Other addons can read the same scores from SuitYourselfAPI.")
-end })
+end)
 
 T:NewModule("gearjudge", {
     label = "Gear scores",

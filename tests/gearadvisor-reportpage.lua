@@ -11,40 +11,36 @@ confirmed.accept()
 assert(shown, "accepting opens the report to copy")
 assert(T.GEAR_REPORT_URL:find("^https://github%.com/allisonhere/Tempus/issues/new"), "the link is a new issue on the Tempus page")
 
--- The page: renamed Gear Report, with the button at the very top.
+-- The Settings page is made of blocks, and leads with the button that opens the window.
 local page
 local P = { module = nil }
 local order = {}
 local registered = {}
-local pageT = { RegisterPage = function(_, cat, def) page = { cat = cat, def = def }; registered[def.key] = page end, StartGearReport = function() confirmed = "noticed" end,
+local pageT = { RegisterPage = function(_, cat, def) page = { cat = cat, def = def }; registered[def.key] = page end,
+    settings = {}, AddSettings = function(self, o, build) self.settings[#self.settings + 1] = { order = o, build = build } end, StartGearReport = function() confirmed = "noticed" end,
     db = { market = {} }, UI = { W = { Button = function(label, fn) return { kind = "button", label = label, fn = fn } end,
         Dropdown = function(label, items, get, set) return { kind = "dropdown", label = label, items = items, get = get, set = set } end } },
     Num = function(v) return type(v) == "number" end, GearAdvisor = {} }
 local p = setmetatable({}, { __index = function() return function() end end })
 p.Section = function(_, title) order[#order + 1] = "section:" .. title end
-p.Add = function(_, w) order[#order + 1] = "add:" .. (w.label or "?"); if w.label == "Share my gear data" then p.button = w end end
 UnitClass = function() return "Warlock", "WARLOCK" end
 Enum = {}
 local ok, err = pcall(function() assert(loadfile("Modules/Market/Pages.lua"))("SuitYourself", pageT) end)
 assert(ok, err)
-assert(page.cat == "suityourself" and page.def.key == "market" and page.def.label == "Gear Report", "the Auction values page is now Gear Report")
-page.def.build(p)
-assert(order[1] == "section:Gear Report" and order[2] == "add:Share my gear data", "the button is first on the page: " .. table.concat(order, ", "))
-confirmed = nil
-p.button.fn()
-assert(confirmed == "noticed", "the button shows the notice first")
--- Suit Yourself has a sidebar page of its own: the button that opens its window, then its settings.
 local ga = registered.gearadvisor
-assert(ga and ga.cat == "suityourself" and ga.def.label == "Upgrades" and ga.def.order < page.def.order, "listed just above Gear Report")
-order = {}
+assert(ga.def.label == "Settings" and registered.market.def.label == "Prices and scan" and registered.market.def.order < ga.def.order)
+assert(registered.suit_character.def.hosted and registered.suit_upgrades.def.hosted and not ga.def.hosted, "the view is a page only inside Tempus")
 local opened
 pageT.Market = { ToggleUpgrades = function() opened = true end }
 local widgets = {}
-p.Add = function(_, w) order[#order + 1] = "add:" .. (w.label or "?"); widgets[w.label or "?"] = w; if w.label == "Open Suit Yourself" then p.open = w end end
+p.Add = function(_, w) order[#order + 1] = "add:" .. (w.label or "?"); widgets[w.label or "?"] = w; if w.label == "Open Suit Yourself" then p.open = w end; if w.label == "Share my gear data" then p.button = w end end
 ga.def.build(p)
 assert(order[1] == "section:Suit Yourself" and order[2] == "add:Open Suit Yourself", table.concat(order, ", "))
 p.open.fn()
 assert(opened, "the button opens the Suit Yourself window")
+confirmed = nil
+p.button.fn()
+assert(confirmed == "noticed", "the report button shows the notice first")
 -- "Rank upgrades by" names the sort even after a column heading flipped its direction.
 pageT.Style = {}
 assert(loadfile("Modules/GearAdvisor/EquipRules.lua"))("SuitYourself", pageT)
@@ -63,7 +59,4 @@ pageT.db.market.upgradeSort = nil
 assert(shown() == "Best value (stats for the price)", shown())
 rank.set("NAME")
 assert(pageT.db.market.upgradeSort == "NAME" and shown() == "Name", "picking one saves it")
-order = {}
-page.def.build(p)
-for _, entry in ipairs(order) do assert(entry ~= "section:Suit Yourself", "its settings moved off the Gear Report page") end
-print("PASS: the Gear Report page leads with the share button, behind a notice")
+print("PASS: the settings page opens the window, and shares a report behind a notice")

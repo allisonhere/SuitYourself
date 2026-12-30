@@ -1,6 +1,6 @@
 -- Suit Yourself's Character view: which slots get a number, and what the stat table says.
 local SECRET = {}
-local T = { db = { market = {} }, Style = {}, GearAdvisor = {}, issecret = function(v) return v == SECRET end,
+local T = { accent = { 1, 0.8, 0.3 }, db = { market = {} }, Style = {}, GearAdvisor = {}, issecret = function(v) return v == SECRET end,
     Num = function(v) return type(v) == "number" end, ModuleEnabled = function() return true end, NewModule = function() end }
 strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 T.Market = { Comparator = function(sort)
@@ -97,7 +97,7 @@ assert(r.Strength[2] == "100" and r.Strength[3] == "115" and r.Strength[4] == "+
 assert(r.Armor[3] == "500" and r.Armor[4] == "-500" and r.Armor[5] == false, "the shield that comes off is counted")
 assert(r.Health[2] == "3000" and r.Health[3] == "2940" and r.Health[4] == "-60", r.Health[4])
 assert(r["Attack power"][2] == "410" and r["Attack power"][3] == "450", "strength and the item's own attack power: " .. r["Attack power"][3])
-assert(r["Weapon damage per second"][2] == "" and r["Weapon damage per second"][4] == "+10.5")
+assert(r["Weapon DPS"][2] == "" and r["Weapon DPS"][4] == "+10.5")
 assert(r["Spell Power"][4] == "+4", "a stat with no row of its own is still listed")
 assert(not r.Spirit and not r.Mana and not r["Crit chance"], "what stays the same is left out")
 assert(note:find("Procs"))
@@ -150,7 +150,6 @@ St.Tex, St.Text, St.Backdrop = function() return Frame() end, function() return 
 GetInventoryItemTexture = function() return nil end
 GetInventoryItemQuality = function() return nil end
 local M = T.Market
-M.BODY_Y = 74
 M.QualityColor = function() return 1, 1, 1 end
 M.SourceText = function() return "" end
 M.ActionLabel = function(e) return e.source == "bags" and "Equip" or nil end
@@ -158,6 +157,7 @@ local acted, refreshed = nil, 0
 M.ActOn = function(_, e) acted = e end
 M.RefreshUpgrades = function() refreshed = refreshed + 1 end
 local panel = Frame()
+panel.g = { body = 74 }
 two.source = "bags"
 O.Refresh(panel, { two, rings[2] })
 local f = O.frame

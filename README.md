@@ -2,13 +2,15 @@
 
 Gear upgrades for Warcraft Forever, picked for your build. It scans the auction house, scores gear by the stats your build cares about, and shows your character with the slots to upgrade next and your stats before and after.
 
-It works alone. With [Tempus](https://github.com/allisonhere/Tempus) installed, its settings are in the Tempus window, and it also looks at your bank, your other characters' bags and what your professions can make.
+It works alone. With [Tempus](https://github.com/allisonhere/Tempus) installed, the character, the list of upgrades and the settings are pages of the Tempus window, in its colors, and it also looks at your bank, your other characters' bags and what your professions can make.
 
 ## Use
 
 1. Open the auction house and click **Scan prices** in the top-left corner of its window.
 2. Type `/suit` anywhere to open Suit Yourself.
 3. Hover a slot to see your stats now and after the swap. Click it to list every upgrade for that slot, by best value, cheapest or biggest gain. Hover an item to see it on your character.
+
+In the Tempus window, **Pop out** opens the same view in a window of its own, for use beside the auction house. `/suit` opens that window directly, and `/tempus gear` opens the page. The view is in one place at a time: closing the window brings it back to the page.
 
 | Command | What it does |
 |---|---|

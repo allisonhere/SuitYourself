@@ -832,15 +832,17 @@ end
 
 -- Panel -----------------------------------------------------------------------------------------
 
-local ROW_H, WIDTH = 26, 470
-local DETAIL_W = 360    -- the detail pane to the right of the list
-local HEADER_H = 36     -- title row
-local BODY_Y = 74       -- below the title and the row of controls: column headings, and the detail pane
-M.BODY_Y = BODY_Y
-local LIST_Y = 92       -- the first row of the list
-local LIST_H = VISIBLE * ROW_H
-local FOOT_H = 46       -- room under the list for two lines of footer
-local DETAIL_H = LIST_Y - BODY_Y + LIST_H
+-- There are two of these: a window of its own, and a page of the Tempus window, which is narrower. They are
+-- built by the same code from one of these layouts; M.upgradePanel is the one in use, and only one is at a time.
+local ROW_H = 26
+local HEADER_H = 36     -- title row of the window
+local HEADING_H = 18    -- column headings above the list
+-- width, height; list: width of the list; controls: middle of the row of controls; body: below it; foot: room for
+-- two lines of footer; visible: rows of the list. The window has the details beside the list (at detailX), the
+-- page has them in its place, with a way back (`single`).
+local WINDOW = { width = 830, list = 470, controls = 55, body = 74, foot = 46, visible = VISIBLE, detailX = 474, detail = 346 }
+WINDOW.height = WINDOW.body + HEADING_H + VISIBLE * ROW_H + WINDOW.foot
+local PAGE = { width = 618, height = 526, list = 618, controls = 45, body = 62, foot = 40, visible = 15, detailX = 10, detail = 598, single = true }
 local DETAIL_TOP = 98   -- the part of the detail pane that stays put above what scrolls
 local ACTION_H = 26     -- the button under the detail pane
 
@@ -867,8 +869,8 @@ local function QualityColor(q)
 end
 M.QualityColor = QualityColor
 
--- The window has its own palette (auction-house gold), whatever Tempus is set to.
-local GOLD = { 1, 0.80, 0.32 }
+-- Gold, or with Tempus the color of its settings window (Core\Init.lua sets it before anything is drawn).
+local GOLD = T.accent
 local function Paint(tex, c, a) tex:SetVertexColor(c[1], c[2], c[3], a or 1) return tex end
 
 -- A thin bar beside a scroll frame that shows there is more and where you are. Hidden when all of it fits.
@@ -1041,13 +1043,14 @@ function M.CompactTip(lines)
     return table.concat(out, "\n")
 end
 
-function M.BuildDetail(p)
+function M.BuildDetail(p, g)
     local d = CreateFrame("Frame", nil, p)
-    d:SetPoint("TOPLEFT", p, "TOPLEFT", WIDTH + 4, -BODY_Y)
-    d:SetSize(DETAIL_W - 14, DETAIL_H)
+    d.height = HEADING_H + g.visible * ROW_H
+    d:SetPoint("TOPLEFT", p, "TOPLEFT", g.detailX, -g.body)
+    d:SetSize(g.detail, d.height)
     d.bg = S.Tex(d, "BACKGROUND", { 1, 1, 1, 0.035 })
     d.bg:SetAllPoints()
-    local W = DETAIL_W - 38
+    local W = g.detail - 24
     d.icon = d:CreateTexture(nil, "ARTWORK")
     d.icon:SetSize(40, 40)
     d.icon:SetPoint("TOPLEFT", 12, -12)
@@ -1110,8 +1113,8 @@ function M.BuildDetail(p)
     d.wear, d.buy = Block(), Block()
     -- What to do about the item, always in view. For a listing it runs the auction house's own search (buys nothing).
     d.find = CreateFrame("Button", nil, d)
-    d.find:SetSize(W, ACTION_H)
-    d.find:SetPoint("BOTTOMLEFT", 12, 10)
+    d.find:SetSize(g.single and W - 130 or W, ACTION_H)
+    d.find:SetPoint("BOTTOMRIGHT", -12, 10)
     d.find.bg = S.Tex(d.find, "BACKGROUND", { GOLD[1], GOLD[2], GOLD[3], 0.24 })
     d.find.bg:SetAllPoints()
     d.find.hover = S.Tex(d.find, "HIGHLIGHT", { GOLD[1], GOLD[2], GOLD[3], 0.18 })
@@ -1140,7 +1143,8 @@ function M.BuildDetail(p)
         value:SetWordWrap(true)
         d.facts[name] = { label = label, value = value }
     end
-    d.cols = { { 0, 104, "LEFT" }, { 106, 52, "RIGHT" }, { 160, 52, "RIGHT" }, { 214, 52, "RIGHT" }, { 268, W - 268, "RIGHT" } }
+    d.cols = { { 0, 104, "LEFT" }, { 106, 52, "RIGHT" }, { 160, 52, "RIGHT" }, { 214, 52, "RIGHT" }, { 268, 54, "RIGHT" } }
+    for _, col in ipairs(d.cols) do col[1], col[2] = col[1] * W / 322, col[2] * W / 322 end
     local function Cell(col, color)
         local fs = S.Text(c, 11, color or S.C.text)
         fs:SetWidth(col[2])
@@ -1231,7 +1235,7 @@ function M:ShowDetail(e)
     local action = M.ActionLabel(e)
     d.find:SetShown(action ~= nil)
     d.find.text:SetText(action or "")
-    d.scroll:SetHeight(DETAIL_H - DETAIL_TOP - 10 - (action and ACTION_H + 10 or 0))
+    d.scroll:SetHeight(d.height - DETAIL_TOP - 10 - ((action or p.g.single) and ACTION_H + 10 or 0))
     local muted = "|cff8A93A0"
     local content = d.content
     local y = 0
@@ -1307,11 +1311,8 @@ function M:ShowDetail(e)
     d.scroll.UpdateThumb()
 end
 
-function M:BuildUpgradePanel()
-    if self.upgradePanel then return self.upgradePanel end
-    -- A free-standing window (not a child of the auction house) so it works anywhere: prices are saved.
-    local p = CreateFrame("Frame", "SuitYourselfFrame", UIParent)
-    p:SetSize(WIDTH + DETAIL_W, LIST_Y + LIST_H + FOOT_H)
+-- What only the window has: a title row, a place of its own on the screen, and the switch between views.
+local function BuildFrame(p)
     p:SetClampedToScreen(true)
     p:SetMovable(true)
     p:EnableMouse(true)
@@ -1335,11 +1336,49 @@ function M:BuildUpgradePanel()
     p.title = S.Text(p, 15, S.C.text)
     p.title:SetPoint("LEFT", p, "TOPLEFT", 12, -HEADER_H / 2)
     p.title:SetText("Suit Yourself")
+    p.close = CreateFrame("Button", nil, p)
+    p.close:SetSize(20, 20)
+    p.close:SetPoint("TOPRIGHT", -8, -8)
+    p.close.x = S.Text(p.close, 14, S.C.muted)
+    p.close.x:SetPoint("CENTER")
+    p.close.x:SetText("x")
+    p.close:SetScript("OnEnter", function(b) b.x:SetTextColor(1, 1, 1) end)
+    p.close:SetScript("OnLeave", function(b) b.x:SetTextColor(S.C.muted[1], S.C.muted[2], S.C.muted[3]) end)
+    p.close:SetScript("OnClick", function() p:Hide() end)
+end
+
+local function Chip(parent, label, width, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(width, 22)
+    b.bg = S.Tex(b, "BACKGROUND", { GOLD[1], GOLD[2], GOLD[3], 0.24 })
+    b.bg:SetAllPoints()
+    b.hover = S.Tex(b, "HIGHLIGHT", { GOLD[1], GOLD[2], GOLD[3], 0.14 })
+    b.hover:SetAllPoints()
+    b.text = S.Text(b, 11, GOLD)
+    b.text:SetPoint("CENTER")
+    b.text:SetText(label)
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
+-- The window: free-standing, not a child of the auction house, so it works anywhere (prices are saved).
+function M:BuildUpgradePanel()
+    if not self.windowPanel then
+        self.windowPanel = self:BuildPanel(CreateFrame("Frame", "SuitYourselfFrame", UIParent), WINDOW)
+        self.upgradePanel = self.upgradePanel or self.windowPanel
+    end
+    return self.windowPanel
+end
+
+function M:BuildPanel(p, g)
+    p.g = g
+    p:SetSize(g.width, g.height)
+    if not g.single then BuildFrame(p) end
     -- The build every score in the list is for.
     p.build = S.Text(p, 11, S.C.muted)
-    p.build:SetPoint("LEFT", p.title, "RIGHT", 12, -1)
+    if g.single then p.build:SetPoint("LEFT", p, "TOPLEFT", 12, -14) else p.build:SetPoint("LEFT", p.title, "RIGHT", 12, -1) end
     p.price = T.UI.StyledEditBox(p, 70, 20)
-    p.price:SetPoint("RIGHT", p, "TOPLEFT", WIDTH - 10, -55)
+    p.price:SetPoint("RIGHT", p, "TOPLEFT", g.single and 452 or 460, -g.controls)
     p.price:SetFont(S.FONT, 11, "")
     p.price:SetJustifyH("RIGHT")
     p.price:SetMaxLetters(7)
@@ -1356,88 +1395,75 @@ function M:BuildUpgradePanel()
     p.priceHint = S.Text(p.price, 10, S.C.muted)
     p.priceHint:SetPoint("RIGHT", -6, 0)
     p.priceHint:SetText("no limit")
-    p.close = CreateFrame("Button", nil, p)
-    p.close:SetSize(20, 20)
-    p.close:SetPoint("TOPRIGHT", -8, -8)
-    p.close.x = S.Text(p.close, 14, S.C.muted)
-    p.close.x:SetPoint("CENTER")
-    p.close.x:SetText("x")
-    p.close:SetScript("OnEnter", function(b) b.x:SetTextColor(1, 1, 1) end)
-    p.close:SetScript("OnLeave", function(b) b.x:SetTextColor(S.C.muted[1], S.C.muted[2], S.C.muted[3]) end)
-    p.close:SetScript("OnClick", function() p:Hide() end)
     p.priceLabel = S.Text(p, 11, S.C.muted)
     p.priceLabel:SetPoint("RIGHT", p.price, "LEFT", -8, 0)
     p.priceLabel:SetText("Max price (gold)")
     -- Where the upgrades come from: everything, or one source.
-    local function Chip(label, width, onClick)
-        local b = CreateFrame("Button", nil, p)
-        b:SetSize(width, 22)
-        b.bg = S.Tex(b, "BACKGROUND", { GOLD[1], GOLD[2], GOLD[3], 0.24 })
-        b.bg:SetAllPoints()
-        b.hover = S.Tex(b, "HIGHLIGHT", { GOLD[1], GOLD[2], GOLD[3], 0.14 })
-        b.hover:SetAllPoints()
-        b.text = S.Text(b, 11, GOLD)
-        b.text:SetPoint("CENTER")
-        b.text:SetText(label)
-        b:SetScript("OnClick", onClick)
-        return b
-    end
     p.sources = {}
     local after
     for i, source in ipairs(M.SOURCES) do
-        local b = Chip(source[2], 18 + #source[2] * 7, function()
+        local b = Chip(p, source[2], 18 + #source[2] * 7, function()
             T.db.market.upgradeSource = source[1]
             p.scroll:SetVerticalScroll(0)
             M:RefreshUpgrades()
         end)
-        if after then b:SetPoint("LEFT", after, "RIGHT", 4, 0) else b:SetPoint("LEFT", p, "TOPLEFT", 10, -55) end
+        if after then b:SetPoint("LEFT", after, "RIGHT", 4, 0) else b:SetPoint("LEFT", p, "TOPLEFT", 10, -g.controls) end
         b.key = source[1]
         p.sources[i] = b
         after = b
     end
     -- Put on every upgrade already in the bags, in one click.
-    p.equip = Chip("", 140, function()
+    p.equip = Chip(p, "", 140, function()
         local Equip = T.GearAdvisor.Equip
         if Equip and Equip.Run then Equip.Run() end
     end)
-    p.equip:SetPoint("RIGHT", p, "TOPRIGHT", -10, -55)
+    p.equip:SetPoint("RIGHT", p, "TOPRIGHT", -10, -g.controls)
     p.equip:Hide()
-    p.settings = Chip("Settings", 74, function() T:OpenSettings("gearadvisor") end)
-    p.settings:SetPoint("RIGHT", p, "TOPRIGHT", -156, -55)
-    -- Your character with its slots, or every item in a list.
+    -- Your character with its slots, or every item in a list. In Tempus each is a page in the sidebar.
     p.views = {}
-    for i, view in ipairs({ { "LIST", "List", 46 }, { "CHARACTER", "Character", 80 } }) do
-        local b = Chip(view[2], view[3], function() M:SetView(view[1]) end)
-        if i == 1 then b:SetPoint("RIGHT", p.close, "LEFT", -8, 0) else b:SetPoint("RIGHT", p.views[1], "LEFT", -4, 0) end
-        b.key = view[1]
-        p.views[i] = b
+    if g.single then
+        p.corner = Chip(p, "Pop out", 80, function() M:OpenWindow() end)
+        p.corner:SetPoint("RIGHT", p, "TOPRIGHT", -10, -14)
+    else
+        p.settings = Chip(p, "Settings", 74, function() T:OpenSettings("gearadvisor") end)
+        p.settings:SetPoint("RIGHT", p, "TOPRIGHT", -156, -g.controls)
+        for i, view in ipairs({ { "LIST", "List", 46 }, { "CHARACTER", "Character", 80 } }) do
+            local b = Chip(p, view[2], view[3], function() M:SetView(view[1]) end)
+            if i == 1 then b:SetPoint("RIGHT", p.close, "LEFT", -8, 0) else b:SetPoint("RIGHT", p.views[1], "LEFT", -4, 0) end
+            b.key = view[1]
+            p.views[i] = b
+        end
+        p.corner = p.views[2]
     end
     p.list = CreateFrame("Frame", nil, p)
     p.list:SetAllPoints()
+    p.table = CreateFrame("Frame", nil, p.list)
+    p.table:SetAllPoints()
     -- In the middle of the empty list when it says why there is nothing, else out of the way in the title row
     -- (RefreshUpgrades places it).
     p.status = S.Text(p, 12, S.C.muted)
     p.status:SetWordWrap(false)
     p.footLine = S.Tex(p, "ARTWORK", { 1, 1, 1, 0.08 })
-    p.footLine:SetPoint("BOTTOMLEFT", 10, FOOT_H - 8)
-    p.footLine:SetPoint("BOTTOMRIGHT", -10, FOOT_H - 8)
+    p.footLine:SetPoint("BOTTOMLEFT", 10, g.foot - 8)
+    p.footLine:SetPoint("BOTTOMRIGHT", -10, g.foot - 8)
     p.footLine:SetHeight(1)
     -- Two lines at most, wrapped inside the window.
     p.foot = S.Text(p, 11, S.C.muted)
-    p.foot:SetPoint("BOTTOMLEFT", 12, 8)
-    p.foot:SetWidth(WIDTH + DETAIL_W - 24)
+    p.foot:SetPoint("BOTTOMLEFT", 12, g.single and 2 or 8)
+    p.foot:SetWidth(g.width - 24)
     p.foot:SetWordWrap(true)
     p.foot:SetJustifyV("BOTTOM")
     if p.foot.SetMaxLines then p.foot:SetMaxLines(2) end
-    local scroll = CreateFrame("ScrollFrame", nil, p.list)
+    local W = g.list - 20
+    local scroll = CreateFrame("ScrollFrame", nil, p.table)
     -- Column headings, aligned with the right-hand columns of the rows below. Click one to sort by it;
     -- click it again to flip the direction.
     p.heads = {}
-    for _, c in ipairs({ { "Item", "LEFT", 45, "NAME", 120 }, { "Score", "RIGHT", 10 + WIDTH - 20 - 162, "BIGGEST", 56 },
-        { "Gain", "RIGHT", 10 + WIDTH - 20 - 104, "GAIN", 54 }, { "Price", "RIGHT", 10 + WIDTH - 20 - 4, "CHEAPEST", 70 } }) do
-        local h = CreateFrame("Button", nil, p.list)
+    for _, c in ipairs({ { "Item", "LEFT", 45, "NAME", 120 }, { "Score", "RIGHT", 10 + W - 162, "BIGGEST", 56 },
+        { "Gain", "RIGHT", 10 + W - 104, "GAIN", 54 }, { "Price", "RIGHT", 10 + W - 4, "CHEAPEST", 70 } }) do
+        local h = CreateFrame("Button", nil, p.table)
         h:SetSize(c[5], 14)
-        h:SetPoint(c[2], p, "TOPLEFT", c[3], -BODY_Y - 8)
+        h:SetPoint(c[2], p, "TOPLEFT", c[3], -g.body - 8)
         h.text = S.Text(h, 10, S.C.muted)
         h.text:SetPoint(c[2], h, c[2], 0, 0)
         h.label, h.key = c[1], c[4]
@@ -1451,23 +1477,31 @@ function M:BuildUpgradePanel()
         end)
         p.heads[#p.heads + 1] = h
     end
-    scroll:SetPoint("TOPLEFT", 10, -LIST_Y)
-    scroll:SetSize(WIDTH - 20, LIST_H)
+    scroll:SetPoint("TOPLEFT", 10, -g.body - HEADING_H)
+    scroll:SetSize(W, g.visible * ROW_H)
     scroll:EnableMouseWheel(true)
     local content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(WIDTH - 20, 1)
+    content:SetSize(W, 1)
     scroll:SetScrollChild(content)
     scroll:SetScript("OnMouseWheel", function(sf, delta)
         local max = math.max(0, content:GetHeight() - sf:GetHeight())
         sf:SetVerticalScroll(math.max(0, math.min(max, sf:GetVerticalScroll() - delta * ROW_H * 3)))
     end)
-    ScrollThumb(p.list, scroll, content)
+    ScrollThumb(p.table, scroll, content)
     p.scroll, p.content = scroll, content
-    p.detail = M.BuildDetail(p.list)
+    p.detail = M.BuildDetail(p.list, g)
+    if g.single then
+        p.back = Chip(p.detail, "Back to the list", 120, function()
+            M.pinnedKey = nil
+            M:ShowPane()
+        end)
+        p.back:SetHeight(ACTION_H)
+        p.back:SetPoint("BOTTOMLEFT", 12, 10)
+    end
     p.rows = {}
     for i = 1, LIMIT do
         local r = CreateFrame("Button", nil, content)
-        r:SetSize(WIDTH - 20, ROW_H)
+        r:SetSize(W, ROW_H)
         r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
         r.stripe = S.Tex(r, "BACKGROUND", { 1, 1, 1, 0.03 })
         r.stripe:SetAllPoints()
@@ -1498,7 +1532,7 @@ function M:BuildUpgradePanel()
         r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
         r.name = S.Text(r, 12, S.C.text)
         r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
-        r.name:SetWidth(190)
+        r.name:SetWidth(W - 260)
         r.name:SetJustifyH("LEFT")
         r.name:SetWordWrap(false)
         -- Columns from the right: price, item levels gained, score.
@@ -1523,7 +1557,7 @@ function M:BuildUpgradePanel()
         r:SetScript("OnEnter", function(b)
             if b.header or not b.entry then return end
             b.hl:Show()
-            if M.pinnedKey then return end
+            if M.pinnedKey or g.single then return end
             M.picked = true
             M:ShowDetail(b.entry)
             for _, other in ipairs(p.rows) do other.sel:SetShown(other == b) end
@@ -1542,6 +1576,7 @@ function M:BuildUpgradePanel()
                 other.sel:SetShown(other == b)
                 other.hl:SetShown(M.PinnedRow(other) or other == b)
             end
+            M:ShowPane()
         end)
         r:Hide()
         p.rows[i] = r
@@ -1554,28 +1589,37 @@ function M:BuildUpgradePanel()
     end
     -- Item data arrives asynchronously; refresh the open panel as it lands.
     p:SetScript("OnShow", function(f)
+        if f.live == true then return end   -- shown by its page while the page itself is being shown
+        f.live = true
+        local other = g.single and M.windowPanel or M.pagePanel
+        if other and other ~= f then other:Hide() end       -- the last one opened is the one in use
+        M.upgradePanel = f
         f:RegisterEvent("ITEM_DATA_LOAD_RESULT")
         pcall(f.RegisterEvent, f, "BAG_UPDATE_DELAYED")
-        M:HookWindows()
-        M:BringToFront()
-        M.mouseDown = true          -- a press already under way is the one that opened it
         f.filterSig = M.FilterSignature()
-        f.fade = 0
-        f:SetAlpha(0)
+        if not g.single then
+            M:HookWindows()
+            M:BringToFront()
+            M.mouseDown = true          -- a press already under way is the one that opened it
+            f.fade = 0
+            f:SetAlpha(0)
+        end
         f.scroll:SetVerticalScroll(0)
         M:RefreshUpgrades()
     end)
     p:SetScript("OnHide", function(f)
+        f.live = nil
         M.pinnedKey, M.picked = nil, nil
         if T.GearAdvisor.Overview then T.GearAdvisor.Overview.Reset() end
         f:UnregisterEvent("ITEM_DATA_LOAD_RESULT")
         pcall(f.UnregisterEvent, f, "BAG_UPDATE_DELAYED")
+        if not g.single then M:ReturnToPage() end
     end)
     -- The AH keeps its filters in a plain table with no event when they change (the level range is
     -- stored when you press Search), so while the list is open, look for a change twice a second.
     local waited = 0
     p:SetScript("OnUpdate", function(f, elapsed)
-        M:TrackFront(f)
+        if not g.single then M:TrackFront(f) end
         if f.fade then            -- a short fade-in when the window opens
             f.fade = math.min(1, f.fade + (elapsed or 0) / 0.18)
             f:SetAlpha(f.fade)
@@ -1597,10 +1641,79 @@ function M:BuildUpgradePanel()
     end)
     -- Gear, level or talents changed: every score is different now.
     local Api = T.GearAdvisor.Api
-    if Api and Api.RegisterCallback then Api.RegisterCallback("SCORES_CHANGED", function() M:ScheduleUpgradeRefresh() end) end
+    if Api and Api.RegisterCallback and not self.listening then
+        self.listening = true
+        Api.RegisterCallback("SCORES_CHANGED", function() M:ScheduleUpgradeRefresh() end)
+    end
     p:Hide()
-    self.upgradePanel = p
     return p
+end
+
+-- On the page, the list or the item you clicked in it.
+function M:ShowPane()
+    local p = self.upgradePanel
+    if not p.g.single then return end
+    p.table:SetShown(self.pinnedKey == nil)
+    p.detail:SetShown(self.pinnedKey ~= nil)
+end
+
+-- The pages in the Tempus window ----------------------------------------------------------------------
+
+-- What a page of the Tempus window holds: the panel, or a line saying where it is while it is popped out. Both
+-- pages (`view` CHARACTER and LIST) share one panel, which moves to the one that is open.
+function M:PageHolder(view)
+    local h = CreateFrame("Frame")
+    h:SetSize(PAGE.width, PAGE.height)
+    h.away = S.Text(h, 12, S.C.muted)
+    h.away:SetPoint("CENTER", 0, 20)
+    h.away:SetWidth(360)
+    h.away:SetJustifyH("CENTER")
+    h.here = Chip(h, "Show it here", 120, function() M:ShowOnPage(h) end)
+    h.here:SetPoint("TOP", h.away, "BOTTOM", 0, -12)
+    h.view = view
+    h:SetScript("OnShow", function() M:ShowOnPage(h) end)
+    function h:Refresh() end
+    return h
+end
+
+function M:ShowOnPage(h)
+    self.holder = h
+    if not T:ModuleEnabled("market") then
+        h.away:SetText("Auction values is turned off. Turn it on under Suit Yourself > Settings, then reload.")
+        h.here:Hide()
+        return
+    end
+    h.away:SetText("")
+    h.here:Hide()
+    local p = self.pagePanel
+    if not p then
+        p = self:BuildPanel(CreateFrame("Frame", nil, h), PAGE)
+        self.pagePanel = p
+    end
+    if p:IsShown() and p:GetParent() == h then return end       -- opened again as it was: its own OnShow has run
+    p:Hide()
+    p:SetParent(h)
+    p:ClearAllPoints()
+    p:SetPoint("TOPLEFT", 0, 0)
+    p.view = h.view
+    p:Show()
+end
+
+-- Open the window; the page says where the panel went.
+function M:OpenWindow()
+    local p, h = self:BuildUpgradePanel(), self.holder
+    if h and h:IsVisible() then
+        h.away:SetText("Suit Yourself is open in its own window. Close that window to bring it back here.")
+        h.here:Show()
+    end
+    self:PlaceUpgradePanel(p)
+    p:Show()
+end
+
+-- The window closed: if the page it came from is still open, the panel goes back to it.
+function M:ReturnToPage()
+    local h = self.holder
+    if h and h:IsVisible() and not (self.pagePanel and self.pagePanel:IsShown()) then self:ShowOnPage(h) end
 end
 
 function M:ScheduleUpgradeRefresh()
@@ -1608,7 +1721,7 @@ function M:ScheduleUpgradeRefresh()
     self.upgradeTimer = true
     C_Timer.After(0.4, function()
         M.upgradeTimer = nil
-        if M.upgradePanel and M.upgradePanel:IsShown() then M:RefreshUpgrades() end
+        if M.upgradePanel and M.upgradePanel:IsVisible() then M:RefreshUpgrades() end
     end)
 end
 
@@ -1638,7 +1751,7 @@ end
 
 function M:RefreshUpgrades()
     local p = self.upgradePanel
-    if not (p and p:IsShown()) then return end
+    if not (p and p:IsVisible()) then return end
     local store = self.Store()
     local maxGold = Num(T.db.market.upgradeMaxGold) and T.db.market.upgradeMaxGold or 0
     if p.price and not (p.price.HasFocus and p.price:HasFocus()) then
@@ -1646,7 +1759,7 @@ function M:RefreshUpgrades()
     end
     if p.priceHint and p.price then p.priceHint:SetShown((p.price:GetText() or "") == "") end
     self:UpdateHeaders()
-    local character = T.db.market.upgradeView == "CHARACTER"
+    local character = (p.view or T.db.market.upgradeView) == "CHARACTER"
     local list, pending, hidden, filters, beaten, worse, skillHidden = {}, 0, 0, nil, 0, 0, 0
     do
         local ok, l, n, _, h, f, b, w, sk = pcall(self.FindAll, self,
@@ -1692,7 +1805,7 @@ function M:RefreshUpgrades()
     p.list:SetShown(not character)
     p.status:ClearAllPoints()
     if #list == 0 and not character then p.status:SetPoint("CENTER", p.scroll, "CENTER", 0, 0)
-    else p.status:SetPoint("RIGHT", p.views[2], "LEFT", -10, 0) end
+    else p.status:SetPoint("RIGHT", p.corner, "LEFT", -10, 0) end
     p.status:SetText(pending > 0 and ("Loading item data (%d left)..."):format(pending) or not character and empty or "")
     if not wantsAuction then
         p.foot:SetText(source == "CRAFT" and "Gear your professions can make, from the recipes Tempus has read. Material costs come from your last auction scan."
@@ -1756,7 +1869,7 @@ function M:FillList(list)
             r.glow:Show()
             local top = maxRank[GROUP_OF[e.loc]]
             if top and top > 0 and Num(e.rank) then
-                r.meter:SetWidth(math.max(2, (WIDTH - 20 - 39) * (e.rank / top)))
+                r.meter:SetWidth(math.max(2, (p.g.list - 59) * (e.rank / top)))
                 r.meter:Show()
             else
                 r.meter:Hide()
@@ -1780,9 +1893,10 @@ function M:FillList(list)
         end
     end
     p.content:SetHeight(math.max(1, #layout * ROW_H))
-    local max = math.max(0, #layout * ROW_H - VISIBLE * ROW_H)
+    local max = math.max(0, #layout * ROW_H - p.g.visible * ROW_H)
     if p.scroll:GetVerticalScroll() > max then p.scroll:SetVerticalScroll(max) end
     p.scroll.UpdateThumb()
+    self:ShowPane()
 end
 
 -- The line under the list: how old the scan is, how the list is ranked, and what was left out and why. Kept
@@ -1879,7 +1993,7 @@ local LAYER = {}
 for i, name in ipairs(STRATA) do LAYER[name] = i end
 
 function M:ApplyPanelStrata()
-    local p = self.upgradePanel
+    local p = self.windowPanel
     local layer = LAYER.FULLSCREEN
     for window in pairs(self.over) do
         layer = math.min(layer, math.max(1, (LAYER[window:GetFrameStrata()] or layer) - 1))
@@ -1890,11 +2004,11 @@ end
 function M:BringToFront()
     self.over = {}
     self:ApplyPanelStrata()
-    self.upgradePanel:Raise()
+    self.windowPanel:Raise()
 end
 
 function M:PutBehind(window)
-    local p = self.upgradePanel
+    local p = self.windowPanel
     if not (p and p:IsShown()) or self.over[window] then return end
     self.over[window] = true
     self:ApplyPanelStrata()
@@ -1946,7 +2060,7 @@ function M:TrackFront(p)
 end
 
 function M:HideUpgrades()
-    if self.upgradePanel then self.upgradePanel:Hide() end
+    if self.windowPanel then self.windowPanel:Hide() end
 end
 
 -- Where the window opens: where you left it, else beside the auction house if it is open, else centred.
@@ -1970,8 +2084,7 @@ function M:ToggleUpgrades()
         if next(self.over) and not self.steppedBack then self:BringToFront() else p:Hide() end
         return
     end
-    self:PlaceUpgradePanel(p)
-    p:Show()
+    self:OpenWindow()
 end
 
 -- A window that opens goes in front of Suit Yourself: the game's own panels, and the ones that open without

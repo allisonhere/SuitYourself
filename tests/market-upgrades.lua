@@ -162,6 +162,7 @@ local function Frame()
     local f = { shown = false, kids = {} }
     local mt = {}
     function f:IsShown() return self.shown end
+    function f:IsVisible() return self.shown end
     function f:Show() self.shown = true; if self.OnShow then self.OnShow(self) end end
     function f:Hide() self.shown = false; if self.OnHide then self.OnHide(self) end end
     function f:SetScript(n, fn) self[n] = fn end
@@ -211,7 +212,7 @@ M:HideUpgrades(); assert(not p:IsShown())
 
 -- works without the auction house: no AH frame, panel is parented to UIParent, closes with Escape
 AuctionHouseFrame = nil
-M.upgradePanel = nil
+M.upgradePanel, M.windowPanel = nil, nil
 Seed({ [4] = 5 * G })
 local origFrame = Frame
 Frame = function()
@@ -246,7 +247,7 @@ M:ToggleUpgrades()
 assert(q.points[1][1] == 'TOPLEFT' and q.points[1][2] == AuctionHouseFrame and q.points[1][3] == 'TOPRIGHT', 'docks beside the AH when open')
 
 -- hovering a row fills the detail pane (no tooltip), a header does not, refresh keeps it in sync
-M.upgradePanel = nil; AuctionHouseFrame = nil
+M.upgradePanel, M.windowPanel = nil, nil; AuctionHouseFrame = nil
 local pr = M:BuildUpgradePanel(); Seed({ [4] = 5 * G }); pr:Show()
 local hovered = pr.rows[2]
 rawset(hovered, 'header', false)   -- the stub returns a function for unset keys; real frames return nil
@@ -862,7 +863,7 @@ InCombatLockdown = nil
 local ran
 T.GearAdvisor.Equip = { Count = function() return 2 end, Run = function() ran = true end }
 T.GearAdvisor.Judge = { PercentText = function(pct) return ('%+.1f%%'):format(pct) end }
-M.upgradePanel = nil
+M.upgradePanel, M.windowPanel = nil, nil
 M:ToggleUpgrades()
 local ps = M.upgradePanel
 assert(#ps.sources == 4 and ps.sources[1].key == 'ALL' and ps.sources[3].key == 'CRAFT')
@@ -916,7 +917,7 @@ do
         end
     end
     assert(loadfile('Modules/Market/Upgrades.lua'))('SuitYourself', T)
-    M.upgradePanel, M.upgradeTimer, M.askTimer = nil, nil, nil
+    M.upgradePanel, M.windowPanel, M.upgradeTimer, M.askTimer = nil, nil, nil, nil
     timers, requests = {}, {}
     time = function() return 2000000 end
     local gear = {}
