@@ -4,6 +4,7 @@ ignore:
   - README.md
   - CHANGELOG.md
   - docs
+  - branding
   - tests
   - tools
 
