@@ -1,4 +1,4 @@
-## Interface: 16001, 11508
+## Interface: 16001
 ## Title: |cffffcc52Suit Yourself|r
 ## Notes: Your next gear upgrade, picked for your build: auction prices, gear scores and your character before and after.
 ## Author: Allie
